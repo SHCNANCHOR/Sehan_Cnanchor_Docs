@@ -365,7 +365,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     return out;
   }
   const amountText = n => `금${won(n)}원(금 ${[...(krNum(n) + '원정')].filter(c => c !== ' ').join(' ')})`;
-  function parseD(s) { if (!s) return null; const [y, m, d] = String(s).split('-').map(Number); if (!y || !m || !d) return null; return { y, m, d, w: new Date(y, m - 1, d).getDay() }; }
+  function parseD(s) { if (!s) return null; const [y, m, d] = String(s).split('-').map(Number); if (!y || !m || !d) return null; const D = new Date(y, m - 1, d); if (D.getMonth() !== m - 1 || D.getDate() !== d) return null; return { y, m, d, w: D.getDay() }; }
   const p2 = n => String(n).padStart(2, '0');
   function fmtDate(s, withW = true) { const d = parseD(s); if (!d) return ''; return `${d.y}.${p2(d.m)}.${p2(d.d)}.` + (withW ? `(${WD[d.w]})` : ''); }
   function fmtDateDots(s) { const d = parseD(s); return d ? `${d.y}. ${p2(d.m)}. ${p2(d.d)}.` : ''; }
@@ -374,7 +374,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     let out = a;
     if (p.dateEnd && p.dateEnd !== p.dateStart) {
       const e = parseD(p.dateEnd), s = parseD(p.dateStart);
-      out += ` ~ ${e.y !== s.y ? e.y + '.' : ''}${p2(e.m)}.${p2(e.d)}.(${WD[e.w]})`;
+      if (e && s) out += ` ~ ${e.y !== s.y ? e.y + '.' : ''}${p2(e.m)}.${p2(e.d)}.(${WD[e.w]})`;
       if (p.timeStart) out += ` ${p.timeStart}${p.timeEnd ? ' ~ ' + p.timeEnd : ''}`;
     } else if (p.timeStart) out += ` ${p.timeStart}${p.timeEnd ? ' ~ ' + p.timeEnd : ''}`;
     return out;
@@ -386,6 +386,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     const c = m.charCodeAt(m.length - 1);
     if (c >= 0xAC00 && c <= 0xD7A3) return w + (((c - 0xAC00) % 28) ? a : b);
     if (/[0-9]$/.test(m)) return w + ('013678'.includes(m.slice(-1)) ? a : b);
+    if (/[A-Z]$/.test(m)) return w + ('LMNR'.includes(m.slice(-1)) ? a : b); // 엘·엠·엔·알만 받침
     return w + `${a}(${b})`;
   }
   function orgPrefix(st, name) {
@@ -397,7 +398,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     return org;
   }
   const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
-  const KO = '가나다라마바사아자차카타파하';
+  const KO = '가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허';
   const hasSpent = r => r.spent !== undefined && r.spent !== null && String(r.spent) !== '';
   const rowAmt = r => hasSpent(r) ? (Number(r.spent) || 0) : (Number(r.price) || 0) * (Number(r.qty) || 0);
   const sumRows = rs => (rs || []).reduce((a, r) => a + rowAmt(r), 0);
@@ -487,7 +488,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     return std.filter((x, i) => ck[i]).map(cmpName).concat(ex.filter(e => e.on && String(e.x || '').trim()).map(e => e.x.trim()));
   }
   const relList = p => (Array.isArray(p.related) ? p.related : lines(p.related)).map(x => String(x || '').trim()).filter(Boolean);
-  function attachBlocks(list) { return list.length ? [{ t: 'attach', items: list.map((x, i) => `${i + 1}. ${x.replace(/^\d+\.\s*/, '').replace(/\s*1부\.?$/, '')} 1부.` + (i === list.length - 1 ? '  끝.' : '')) }] : []; }
+  function attachBlocks(list) { return list.length ? [{ t: 'attach', items: list.map((x, i) => `${i + 1}. ${((t) => /\d+\s*(부|식|매|권|건|장)\.?$/.test(t) ? t.replace(/\.?$/, '.') : t + ' 1부.')(x.replace(/^\d+\.\s*/, '').trim())}` + (i === list.length - 1 ? '  끝.' : '')) }] : []; }
 
   /* ---------- 문서 블록 생성 ---------- */
   // block: {t:'p', s:style, r:[{x:text,b:bold}]} | {t:'table', w:[..], rows:[[cell]]} | {t:'title', x} | {t:'blank'}
@@ -734,7 +735,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     if (proj.sub === 'lecture') b.push(bul(`${label('강사')} : ${p.instName ? [p.instName, p.instOrg && `(${p.instOrg})`].filter(Boolean).join(' ') : fExperts(proj).map(a => [a.n, (a.o || a.pos) && `(${[a.o, a.pos].filter(Boolean).join(' ')})`].filter(Boolean).join(' ')).join(', ')}`));
     const att = (r.attendees || []).filter(a => a.n);
     const total = r.participants || att.length || p.headcount;
-    b.push(bul(`${label('참석자')} : ${total ? `총${total}명` : ''}`));
+    b.push(bul(`${label('참석자')} : ${total ? `총 ${total}명` : ''}`));
     let comp = r.attNote;
     if (!comp && att.length) {
       const cnt = {}; att.forEach(a => { const g = a.g || '기타'; cnt[g] = (cnt[g] || 0) + 1; });
@@ -792,6 +793,8 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
   }
 
   /* ---------- 경고 ---------- */
+  const NOBUY = ['사업추진비', '기관업무비', '국내여비', '국외여비', '보수', '일용임금', '인건비', '여비', '업무추진비'];
+  const buyTotal = proj => sumRows((proj.plan.budget || []).filter(x => !NOBUY.includes((x.semok || '').trim()) && !NOBUY.includes((x.bimok || '').trim())));
   function checks(st, proj) {
     const w = [], p = proj.plan, r = proj.result || {};
     if (!p.name) w.push(`${SUB[proj.sub].nameLabel}이 비어 있어요.`);
@@ -800,10 +803,9 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     if (p.timeStart && p.timeEnd && p.timeEnd <= p.timeStart && (!p.dateEnd || p.dateEnd === p.dateStart)) w.push('종료 시각이 시작 시각보다 앞서요.');
     (p.budget || []).forEach((x, i) => { if (x.item && !(Number(x.price) > 0)) w.push(`예산 ${i + 1}행에 단가가 없어요.`); if ((x.item || x.price) && !(x.h && x.bimok && x.semok)) w.push(`예산 ${i + 1}행의 사업비 항목·보조비목·보조세목을 골라 주세요.`); });
     const tot = sumRows(p.budget);
-    const NOBUY = ['사업추진비', '기관업무비', '국내여비', '국외여비', '보수', '일용임금', '인건비', '여비', '업무추진비'];
-    const buy = sumRows((p.budget || []).filter(x => !NOBUY.includes((x.semok || '').trim()) && !NOBUY.includes((x.bimok || '').trim())));
+    const buy = buyTotal(proj);
     if (proj.sub === 'field' && (p.budget || []).some(x => /버스|임차/.test(x.item || '')) && !(proj.field && proj.field.cmp1 && proj.field.cmp2)) w.push('버스 임차는 비교견적서 두 곳이 필요해요. ① 버스 임차 칸에 비교견적 업체 두 곳을 적어 주세요.');
-    if (isSvc(proj)) { if (tot > 20000000) w.push(`총 사업비가 ${won(tot)}원이에요. 2천만원을 넘는 용역은 수의계약이 아니라 입찰로 진행해야 해요.`); if (!cmp2ok(proj)) w.push('비교견적 업체 두 곳을 ① 계약 업체 칸에 적어 주세요.'); if (!(proj.svc && proj.svc.vendor && proj.svc.vendor.name)) w.push('계약 업체명이 비어 있어요.'); }
+    if (isSvc(proj)) { const ct = svcTotal(proj); if (ct > 20000000) w.push(`용역 계약금액이 ${won(ct)}원이에요. 2천만원을 넘는 용역은 수의계약이 아니라 입찰로 진행해야 해요.`); if (!cmp2ok(proj)) w.push('비교견적 업체 두 곳을 ① 계약 업체 칸에 적어 주세요.'); if (!(proj.svc && proj.svc.vendor && proj.svc.vendor.name)) w.push('계약 업체명이 비어 있어요.'); }
     else if (buy >= 1000000) w.push(`구입·제작 금액이 ${won(buy)}원이에요. 100만원 이상 구매·임대는 산학협력단 요청이 필요해요. 「①-1 산단 요청」 탭에서 협조전과 물품 구매 신청서를 만들 수 있어요.`);
     else if (buy >= 500000) w.push('50만원 이상 구입 건은 비교견적 2건(본견적 1 + 비교견적 2)을 첨부해야 해요.');
     if (r.reportDate && (p.dateEnd || p.dateStart) && r.reportDate < (p.dateEnd || p.dateStart)) w.push('결과보고 작성일이 행사일보다 앞서요.');
@@ -992,7 +994,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     } else rows.forEach(x => b.push(dash(`${x.item}${x.spec ? ` (${x.spec})` : ''} ${x.qty || ''}${x.unit || ''}`)));
     b.push(bul(`${sub.word === '임차' ? '임대업체' : '구매업체'} : ${p.vendor || ''}`));
     if (sub.word === '임차') b.push(bul(`임차기간 : ${fmtPeriod(p)}`));
-    b.push(bul(`납품일자 : ${fmtDate(q.date || r.deliv || '')}`));
+    b.push(bul(`납품일자 : ${fmtDate(r.deliv || q.date || '')}`));
     b.push(bul(`${label(sub.placeLabel)} : ${p.place || ''}`));
     b.push(bul(`결제방법 : ${PAY[p.pay] || PAY.tax}`));
     sec(sub.word === '임차' ? '임차 결과' : '구매 결과');
@@ -1445,7 +1447,14 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
   const mkind = proj => mtgOf(proj).kind || 'meeting';
   function mtgItems(proj) {
     const it = mtgOf(proj).items || [];
-    return lines(proj.plan.contents).map((x, i) => ({ x: x.replace(/^(제\s*\d+\s*안|\d+[.)]|[-·•])\s*/, ''), ...(it[i] || {}) }));
+    const used = new Set();
+    return lines(proj.plan.contents).map((x0, i) => {
+      const x = x0.replace(/^(제\s*\d+\s*안|\d+[.)]|[-·•])\s*/, '');
+      let k = it.findIndex((o, j) => o && o.key === x && !used.has(j)); // 안건 이름으로 연결
+      if (k < 0 && it[i] && !it[i].key && !used.has(i)) k = i; // 예전 데이터: 순번으로
+      if (k >= 0) used.add(k);
+      return { ...(k >= 0 ? it[k] : {}), x, _k: k };
+    });
   }
   const agendaLabel = (proj, i, x) => mkind(proj) === 'committee' ? `제${i + 1}안 ${x}` : `${i + 1}) ${x}`;
   const attOf = proj => ((proj.result || {}).attendees || []).filter(a => a.n || a.o || a.g);
@@ -1722,8 +1731,9 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
   /* ---------- 현장실습·특강 (현장견학 + 전문가 특강 + 버스 임차) ---------- */
   const fOf = proj => proj.field || {};
   const fExperts = proj => { const L = (fOf(proj).experts || []).filter(a => a && (a.n || a.o)); const p = proj.plan || {}; return L.length || proj.sub !== 'lecture' || !p.instName ? L : [{ n: p.instName, o: p.instOrg || '' }]; };
-  const xFee = a => { const pr = Number(String(a.price || '').replace(/[^0-9]/g, '')) || 0, t = Number(a.times) || 1; return pr ? pr * t : (Number(String(a.fee || '').replace(/[^0-9]/g, '')) || 0); };
-  const xCalc = a => { const pr = Number(String(a.price || '').replace(/[^0-9]/g, '')) || 0, t = Number(a.times) || 1; return pr ? `${won(pr)} x ${t}회 = ${won(pr * t)}원` : ''; };
+  const xTimes = a => String(a.times ?? '').trim() === '' ? 1 : Math.max(0, Math.floor(Number(a.times) || 0));
+  const xFee = a => { const pr = Number(String(a.price || '').replace(/[^0-9]/g, '')) || 0, t = xTimes(a); return pr ? pr * t : (Number(String(a.fee || '').replace(/[^0-9]/g, '')) || 0); };
+  const xCalc = a => { const pr = Number(String(a.price || '').replace(/[^0-9]/g, '')) || 0, t = xTimes(a); return pr ? `${won(pr)} x ${t}회 = ${won(pr * t)}원` : ''; };
   function xPeriod(p) { const a = parseD(p.dateStart), e = parseD(p.dateEnd); if (!a) return ''; const s = `${a.y}년 ${a.m}월 ${a.d}일`; if (!e || p.dateEnd === p.dateStart) return s; return `${s} ~ ${e.y !== a.y ? e.y + '년 ' : ''}${e.m}월 ${e.d}일`; }
   function xLines(st, proj, a) {
     const p = proj.plan, f = fOf(proj);
@@ -2402,7 +2412,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     return its.filter(it => it.concl || it.vote).map((it, i) => ({ label: agendaLabel(proj, its.indexOf(it), it.x), concl: it.concl || '', vote: it.vote || '' }));
   }
 
-  G.SehanCore = { pageBox, addExtra, toPasteHTML, docTitleLine, pasteBlocks, MKIND, mkind, mtgItems, attSummary, expertsOf, expertFee, attWord, buildMtgPlan, buildNotice, buildAttendance, buildMinutes, buildResolution, buildExpertPlan, buildExpertReport, buildConsent, buildMouPlan, buildMouAgree, buildFieldPlan, buildFieldExpert, buildFieldCV, buildFieldSign, buildFieldExpertReport, fExperts, isSvc, svcKind, buildSvcPlan, buildTask, buildSvcCoop, buildContract, buildStart, buildDone, buildSvcInsp, taskSecs, TASK_SECS, svcTotal, isDirect, conRows, svcSentence, MOU_ART, mouArticles, kTime, goodsResultSentence, buildInspect, isGoods, PAY, buildCoop, buildBuyForm, reqRows, reqTitle, reqSentence, reqAttach, buildResultPlan, buildReceipts, cardRows, receiptDesc, resultSentence, attachList, relList, josa, autoSentence, SUB, CHECKLIST, buildPlan, buildResult, checks, toHTML, toText, toHWPX, DOC_CSS, amountText, krNum, won, fmtPeriod, sumRows, rowAmt, calcText, planTitle, resultTitle };
+  G.SehanCore = { buyTotal, pageBox, addExtra, toPasteHTML, docTitleLine, pasteBlocks, MKIND, mkind, mtgItems, attSummary, expertsOf, expertFee, attWord, buildMtgPlan, buildNotice, buildAttendance, buildMinutes, buildResolution, buildExpertPlan, buildExpertReport, buildConsent, buildMouPlan, buildMouAgree, buildFieldPlan, buildFieldExpert, buildFieldCV, buildFieldSign, buildFieldExpertReport, fExperts, isSvc, svcKind, buildSvcPlan, buildTask, buildSvcCoop, buildContract, buildStart, buildDone, buildSvcInsp, taskSecs, TASK_SECS, svcTotal, isDirect, conRows, svcSentence, MOU_ART, mouArticles, kTime, goodsResultSentence, buildInspect, isGoods, PAY, buildCoop, buildBuyForm, reqRows, reqTitle, reqSentence, reqAttach, buildResultPlan, buildReceipts, cardRows, receiptDesc, resultSentence, attachList, relList, josa, autoSentence, SUB, CHECKLIST, buildPlan, buildResult, checks, toHTML, toText, toHWPX, DOC_CSS, amountText, krNum, won, fmtPeriod, sumRows, rowAmt, calcText, planTitle, resultTitle };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -2672,7 +2682,12 @@ function render(){
   }
   if (view==='rcpt'){
     if (!rs.actual) rs.actual = JSON.parse(JSON.stringify(pl.budget));
-    if (sub.goods) rs.actual = rs.actual.map((r,i)=>({...(pl.budget[i]||{}), ...r, item:(pl.budget[i]||r).item, price:(pl.budget[i]||r).price, qty:(pl.budget[i]||r).qty, unit:(pl.budget[i]||r).unit})).slice(0, pl.budget.length).concat(pl.budget.slice(rs.actual.length).map(r=>JSON.parse(JSON.stringify(r))));
+    if (sub.goods){ // 품목은 행 id로 연결 (중간 행을 지워도 실사용액·영수증이 다른 품목으로 밀리지 않게)
+      pl.budget.forEach(b => { if (!b.rid) b.rid = 'r'+Math.random().toString(36).slice(2,9); });
+      const old = rs.actual;
+      rs.actual = pl.budget.map((b,i) => { const a = old.find(x => x && x.rid === b.rid) || (old[i] && !old[i].rid ? old[i] : null);
+        return a ? {...b, ...a, rid:b.rid, item:b.item, price:b.price, qty:b.qty, unit:b.unit} : JSON.parse(JSON.stringify(b)); });
+    }
     const cr = rs.actual.map((r,i)=>({r,i})).filter(o=>o.r.pay==='card' || (sub.goods && pl.pay==='card'));
     form += `<fieldset><legend>영수증 붙임철 (카드 결제 ${cr.length}건)</legend>
       ${cr.length ? cr.map(({r,i},n)=>`<div class="rcrow" data-ri="${i}"><div class="rchead"><b>${n+1}. ${esc(r.item||'(내용 없음)')}</b><span>${C.won(C.rowAmt(r))}원</span></div>
@@ -2947,7 +2962,7 @@ function bindForm(){
     if (k==='spent') el.closest('.rcrow').querySelector('.rchead span').textContent = C.won(C.rowAmt(r))+'원';
     touch(); drawPreview();
   }));
-  const ra = document.getElementById('resetActual'); if (ra) ra.addEventListener('click', () => { p.result.actual = JSON.parse(JSON.stringify(p.plan.budget)); touch(); render(); });
+  const ra = document.getElementById('resetActual'); if (ra) ra.addEventListener('click', async () => { if (!(await ask('실제 집행 내역을 계획 예산으로 다시 채울까요? 적어 둔 실사용액·결제방법·영수증 정보는 사라져요.', {ok:'다시 채우기'}))) return; p.result.actual = JSON.parse(JSON.stringify(p.plan.budget)); touch(); render(); });
   document.getElementById('btnDel').addEventListener('click', () => delProjects([p.id]));
   document.getElementById('pFolder').addEventListener('change', e => { p.folder = e.target.value.trim(); touch(); renderTop(); });
   document.querySelectorAll('[data-rd]').forEach(b => b.addEventListener('click', () => { reqDoc = b.dataset.rd; render(); }));
@@ -2973,7 +2988,7 @@ function bindForm(){
   const artA = document.getElementById('artAdd'); if (artA) artA.addEventListener('click', () => { artsOf().splice(artsOf().length-1, 0, {t:'', x:''}); touch(); render(); });
   const artR = document.getElementById('artReset'); if (artR) artR.addEventListener('click', async () => { if (await ask('조항을 기본 문구로 되돌릴까요? 고친 내용은 사라져요.', {ok:'되돌리기'})) { p.mou.articles = []; touch(); render(); } });
   f.querySelectorAll('[data-m]').forEach(el => el.addEventListener(el.tagName==='SELECT'?'change':'input', () => { p.mtg = p.mtg || {}; p.mtg[el.dataset.m] = el.value; touch(); if (el.tagName==='SELECT') render(); else drawPreview(); }));
-  f.querySelectorAll('[data-mk]').forEach(el => el.addEventListener(el.tagName==='SELECT'?'change':'input', () => { const i = +el.closest('[data-mi]').dataset.mi, L = (p.mtg.items = p.mtg.items || []); L[i] = L[i] || {}; L[i][el.dataset.mk] = el.value; touch(); drawPreview(); }));
+  f.querySelectorAll('[data-mk]').forEach(el => el.addEventListener(el.tagName==='SELECT'?'change':'input', () => { const i = +el.closest('[data-mi]').dataset.mi, L = (p.mtg.items = p.mtg.items || []), m = C.mtgItems(p)[i] || {}; let k = m._k; if (!(k >= 0)) { k = L.length; L[k] = {}; } L[k] = L[k] || {}; L[k].key = m.x; L[k][el.dataset.mk] = el.value; touch(); drawPreview(); }));
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { view = b.dataset.view; render(); }));
   const bc = document.getElementById('btnCopy'); if (bc) bc.addEventListener('click', copyText); const bt = document.getElementById('btnCopyT'); if (bt) bt.addEventListener('click', copyTitle);
   const bdd = document.getElementById('btnDocDone'); if (bdd) bdd.addEventListener('click', () => { p.docDone = p.docDone || {}; p.docDone[view] = !p.docDone[view]; touch(); render(); });
@@ -3057,7 +3072,7 @@ const pType = p => p.sub;
 const pTypeName = p => C.SUB[p.sub].name;
 const pDate = p => p.plan.dateStart || '';
 const STAGES = [['plan','기안 진행 중','#c4daf3'],['contract','계약체결 진행 중','#8db8e8'],['result','결과보고 진행 중','#4f8fd6'],['ready','완료 처리 전','#1f5fa8'],['done','완료','#16a34a']];
-const needContract = p => C.isSvc(p) || (p.plan.budget||[]).some(r=>r.rq) || C.sumRows(p.plan.budget||[]) >= 1000000;
+const needContract = p => C.isSvc(p) || (p.plan.budget||[]).some(r=>r.rq) || C.buyTotal(p) >= 1000000;
 function steps(p){ const s = p.steps || {}; return { plan: !!s.plan, contract: s.contract || (needContract(p) ? 'todo' : 'na'), result: !!s.result }; }
 function stageKey(p){ if (p.done) return 'done'; const s = steps(p); return !s.plan ? 'plan' : s.contract==='todo' ? 'contract' : !s.result ? 'result' : 'ready'; }
 const stage = p => STAGES.find(x=>x[0]===stageKey(p))[1];
