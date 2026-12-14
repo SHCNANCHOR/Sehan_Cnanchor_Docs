@@ -103,6 +103,7 @@ main>.panel{min-width:0}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
 .form{padding:4px 16px 16px}
 .tabs{display:flex;flex-wrap:wrap;gap:2px;padding:10px 8px 0;border-bottom:1px solid var(--line)}
+.tabx{align-self:center;margin-left:8px;padding:2px 6px;font-size:11px;color:var(--muted);border-left:1px solid var(--line)}
 .tab{border:none;background:none;padding:8px 8px;font-size:13px;white-space:nowrap;border-bottom:2px solid transparent;cursor:pointer;color:var(--muted)}
 .tab.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
 .typebadge{margin:12px 16px 0;padding:8px 10px;background:var(--accent-weak);border-radius:8px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -711,6 +712,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
   }
   function buildResult(st, proj) {
     if (isGoods(proj)) return buildGoodsResult(st, proj);
+    if (isSvc(proj)) return buildSvcResult(st, proj);
     const p = { ...proj.plan, sub: proj.sub }, r = proj.result || {}, sub = SUB[proj.sub], b = [];
     const title = resultTitle(st, proj);
     const bul = x => P('bul', `❑ ${x}`), dash = x => P('bsub', `- ${String(x).replace(/^[-·•]\s*/, '')}`);
@@ -2412,7 +2414,223 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     return its.filter(it => it.concl || it.vote).map((it, i) => ({ label: agendaLabel(proj, its.indexOf(it), it.x), concl: it.concl || '', vote: it.vote || '' }));
   }
 
-  G.SehanCore = { buyTotal, pageBox, addExtra, toPasteHTML, docTitleLine, pasteBlocks, MKIND, mkind, mtgItems, attSummary, expertsOf, expertFee, attWord, buildMtgPlan, buildNotice, buildAttendance, buildMinutes, buildResolution, buildExpertPlan, buildExpertReport, buildConsent, buildMouPlan, buildMouAgree, buildFieldPlan, buildFieldExpert, buildFieldCV, buildFieldSign, buildFieldExpertReport, fExperts, isSvc, svcKind, buildSvcPlan, buildTask, buildSvcCoop, buildContract, buildStart, buildDone, buildSvcInsp, taskSecs, TASK_SECS, svcTotal, isDirect, conRows, svcSentence, MOU_ART, mouArticles, kTime, goodsResultSentence, buildInspect, isGoods, PAY, buildCoop, buildBuyForm, reqRows, reqTitle, reqSentence, reqAttach, buildResultPlan, buildReceipts, cardRows, receiptDesc, resultSentence, attachList, relList, josa, autoSentence, SUB, CHECKLIST, buildPlan, buildResult, checks, toHTML, toText, toHWPX, DOC_CSS, amountText, krNum, won, fmtPeriod, sumRows, rowAmt, calcText, planTitle, resultTitle };
+
+  /* ---------- 용역 전용 결과보고서 ---------- */
+  const SVC_OUT = { event: ['행사 결과', '행사 성과'], edu: ['교육 운영 결과', '교육 성과'], research: ['연구 수행 결과', '최종 연구성과물'], work: ['시공 결과', '시공 내역'], dev: ['구축 결과', '납품 성과물'] };
+  function buildSvcResult(st, proj) {
+    const p = { ...proj.plan, sub: proj.sub }, r = proj.result || {}, m = svcOf(proj), v = venOf(proj), b = [];
+    const k = svcKind(proj), W = k === 'work', nm = svcName(proj), tot = svcTotal(proj), word = svcWord(proj);
+    const title = resultTitle(st, proj);
+    const bul = x => P('bul', `❑ ${x}`), dash = x => P('bsub', `- ${String(x).replace(/^[-·•]\s*/, '')}`);
+    let n = 0;
+    const sec = x => { b.push({ t: 'blank' }); b.push({ t: 'sec', n: ROMAN[n++], x: secName(x) }); b.push({ t: 'gap' }); };
+    b.push({ t: 'rtitle', x: title });
+    sec('추진 근거');
+    const rel = relList(p);
+    rel.forEach(x => b.push(bul(x)));
+    if (p.docNo) b.push(bul(`${p.docNo} ${planTitle(st, proj)}`));
+    if (m.conDocNo) b.push(bul(`${m.conDocNo} ${nm} 계약 체결 보고`));
+    if (!rel.length && !p.docNo && !m.conDocNo) b.push(bul(''));
+    sec(`${word} 개요`);
+    b.push(bul(`${W ? '공 사 명' : '용 역 명'} : ${nm}`));
+    if (m.purpose) b.push(bul(`${label('목적')} : ${m.purpose}`));
+    b.push(bul(`계약업체 : ${[v.name, v.ceo && `(대표 ${v.ceo})`].filter(Boolean).join(' ')}`));
+    b.push(bul(`계약금액 : ${tot ? amountText(tot) + ' (부가세 포함)' : ''}`));
+    b.push(bul(`${label('계약일')} : ${fmtDate(m.contractDate)}`));
+    b.push(bul(`${W ? '공사기간' : '과업기간'} : ${[fmtDate(m.startDate || m.contractDate), fmtDate(m.doneDate || m.endDate)].filter(Boolean).join(' ~ ')}`));
+    if (p.place) b.push(bul(`${label('장소')} : ${p.place}`));
+    if (p.target || p.headcount) b.push(bul(`${label('대상')} : ${[p.target, p.headcount && `${p.headcount}명`].filter(Boolean).join(' ')}`));
+    const cl = lines(p.contents);
+    if (cl.length) { b.push(bul(W ? '공사 내용' : '과업 내용')); cl.forEach(x => b.push(dash(x))); }
+    sec(SVC_OUT[k][0]);
+    const oc = lines(r.outcomes);
+    oc.forEach(x => b.push(bul(x.replace(/^[❑□-]\s*/, ''))));
+    if (!oc.length) b.push(bul(''));
+    const dl = lines(r.deliverables);
+    if (dl.length) { b.push(bul(SVC_OUT[k][1])); dl.forEach(x => b.push(dash(x))); }
+    if ((k === 'edu' || k === 'event') && (r.participants || r.male || r.female || r.surveyN || r.satisfaction)) {
+      b.push(bul('참여 현황'));
+      b.push(dash(`참여인원 : ${r.participants || 0}명` + ((r.male || r.female) ? ` (남 ${r.male || 0}명 / 여 ${r.female || 0}명)` : '')));
+      if (r.surveyN) b.push(dash(`만족도 조사 참여인원 : ${r.surveyN}명`));
+      if (r.satisfaction) b.push(dash(`종합 만족도 : ${r.satisfaction}`));
+    }
+    if (m.inspDate) { b.push(bul(W ? '준공 검수' : '완료 검수')); b.push(dash(`검수일 : ${fmtDate(m.inspDate)}${m.inspName ? ` (검수자 : ${[m.inspPos, m.inspName].filter(Boolean).join(' ')})` : ''}`)); b.push(dash(`${W ? '준공검수조서' : '용역검수조서'} 붙임`)); }
+    if (r.good || r.bad || r.improve) {
+      b.push(bul('자체평가'));
+      if (r.good) b.push(dash(`(잘된 점) ${r.good}`));
+      if (r.bad) b.push(dash(`(문제점) ${r.bad}`));
+      if (r.improve) b.push(dash(`(개선 방안) ${r.improve}`));
+    }
+    if (r.next) b.push(bul(`향후 추진계획 : ${r.next}`));
+    sec(W ? '시공 사진' : '진행 사진');
+    const ph = { x: '(사진)', a: 'c', ph: true };
+    b.push({ t: 'table', w: [50, 50], rows: [[ph, ph], [{ x: r.cap1 || '사진 설명', a: 'c' }, { x: r.cap2 || '사진 설명', a: 'c' }]] });
+    const actual = actualRows(proj), plan = sumRows(p.budget), spent = sumRows(actual);
+    if (plan > 0 || spent > 0) {
+      sec('정산 내역');
+      b.push(bul(`집행 예산 : ${amountText(spent)}`));
+      b.push(bul('정산 총괄표'));
+      b.push({ t: 'table', w: [25, 25, 25, 25], rows: [
+        ['예산액(A)', '집행액(B)', '집행잔액(A-B)', '집행률(B/A)'].map(x => ({ x, h: true, a: 'c' })),
+        [won(plan), won(spent), won(plan - spent), plan ? (spent / plan * 100).toFixed(1) + '%' : '-'].map(x => ({ x, a: 'r' }))
+      ] });
+      b.push(bul('세부내역'));
+      b.push(budgetTable(actual, false));
+    }
+    const at = attachList(proj, 'result');
+    if (at.length) { b.push({ t: 'blank' }); attachBlocks(at).forEach(x => b.push(x)); }
+    return { title, blocks: b };
+  }
+
+  /* ---------- 변경 기안문 ---------- */
+  const chgOf = proj => proj.chg || {};
+  function changeTitle(st, proj) {
+    const c = chgOf(proj); if (c.title) return c.title;
+    const t = planTitle(st, proj);
+    return /의 건$/.test(t) ? t.replace(/의 건$/, ' 변경의 건') : /\(안\)$/.test(t) ? t.replace(/\s*\(안\)$/, ' 변경(안)') : `${t} 변경(안)`;
+  }
+  function buildChange(st, proj) {
+    const p = { ...proj.plan, sub: proj.sub }, c = chgOf(proj), sub = SUB[proj.sub], b = [];
+    const nm = isSvc(proj) ? svcName(proj) : (p.name || sub.name);
+    const title = changeTitle(st, proj);
+    b.push(P('body', B('제    목 : '), title));
+    b.push({ t: 'blank' });
+    const rel = relList(p).concat(p.docNo ? [`${p.docNo} ${planTitle(st, proj)}`] : []);
+    relBlock(b, rel, c.sentence || `‘${nm}’의 ${josa(c.what || '추진 내용', '을', '를')} 아래와 같이 변경하고자 보고드립니다.`);
+    b.push({ t: 'blank' });
+    b.push(P('center', '- 아    래 -'));
+    b.push({ t: 'blank' });
+    let k = 0;
+    const it = (l, x) => b.push(P('ind1', `${KO[k++]}. ${label(l)} : ${x || ''}`));
+    it(sub.nameLabel || '사업명', nm);
+    const rs = lines(c.reason);
+    it('변경사유', rs.length === 1 ? rs[0] : '');
+    if (rs.length > 1) rs.forEach(x => b.push(P('ind2', `- ${x.replace(/^[-·•]\s*/, '')}`)));
+    b.push(P('ind1', `${KO[k++]}. 변경내용`));
+    const rows = lines(c.rows).map(x => x.split('|').map(s => s.trim()));
+    b.push({ t: 'table', w: [22, 39, 39], rows: [['구분', '변경 전', '변경 후'].map(x => ({ x, h: true, a: 'c' }))].concat((rows.length ? rows : [['', '', '']]).map(r => [{ x: r[0] || '', a: 'c' }, { x: r[1] || '', a: 'l' }, { x: r[2] || '', a: 'l' }])) });
+    if (c.withBudget) { b.push(P('ind1', `${KO[k++]}. 변경 예산세부내역`)); b.push(budgetTable(p.budget || [], true)); }
+    it('기타', c.etc || '그 밖의 사항은 당초 계획과 같음');
+    b.push({ t: 'blank' });
+    attachBlocks(lines(c.attach)).forEach(x => b.push(x));
+    return { title, blocks: kvify(b) };
+  }
+
+  /* ---------- 비목별 정산내역서 (별지 제13호 서식) ---------- */
+  function buildSettle(st, proj) {
+    const s = proj.settle || {}, b = [];
+    const rows = actualRows(proj).filter(r => rowAmt(r) > 0 || r.item);
+    const groups = {}; rows.forEach(r => { const g = (r.bimok || '').trim() || '(비목 미지정)'; (groups[g] = groups[g] || []).push(r); });
+    const keys = Object.keys(groups).length ? Object.keys(groups) : [''];
+    const L = (x, o = {}) => ({ x, a: 'c', bf: 4, ...o }), V = (x, o = {}) => ({ x: x || '', a: 'c', ...o });
+    const ymd = s0 => { const d = parseD(s0); return d ? `${d.y}년 ${p2(d.m)}월 ${p2(d.d)}일` : ''; };
+    const short = s0 => { const d = parseD(s0); return d ? `${String(d.y).slice(2)}.${p2(d.m)}.${p2(d.d)}.` : ''; };
+    keys.forEach((g, gi) => {
+      if (gi) b.push({ t: 'pagebreak' });
+      const rs = groups[g] || [], tot = sumRows(rs);
+      b.push(P('small', '【별지 제13호 서식】'));
+      b.push({ t: 'table', w: [1], rowH: 2600, pb: gi > 0, rows: [[{ x: '비목별 정산내역서', a: 'c', ch: 9, bf: 10 }]] });
+      b.push(P('right', '(단위 : 원)'));
+      const T = [
+        [L('과제사업명', { span: 2 }), V(st.taskName, { span: 4 })],
+        [L('사업책임자'), L('센터장'), V(spaced(st.pi || '')), L('사업단장'), V(spaced(st.chief || ''), { span: 2 })],
+        [L('사업기간', { span: 2 }), V(st.period), L('사업비총액'), V(st.totalText, { a: 'r', span: 2 })],
+        [L('지원기관', { span: 2 }), V(st.funder), L('사업비종류'), V(st.fundType || '교외', { span: 2 })],
+        [L('정산내역', { span: 3 }), L('작성일'), V(ymd(s.date), { span: 2 })],
+        [L('비 목', { span: 2 }), V(g, { span: 4 })],
+        [L('금번사용(지급)요구액', { span: 2 }), V(won(tot), { a: 'r', span: 4 })],
+        [L('사용일'), L('금액', { span: 2 }), L('지출내역', { span: 2 }), L('비 고')]
+      ];
+      const n = Math.max(18, rs.length);
+      for (let i = 0; i < n; i++) { const r = rs[i]; T.push(r ? [V(short(r.date)), V(won(rowAmt(r)), { a: 'r', span: 2 }), V(r.item, { a: 'l', span: 2 }), V(r.note)] : [V(''), V('', { span: 2 }), V('', { span: 2 }), V('')]); }
+      T.push([L('합 계'), L(won(tot), { a: 'r', span: 2 }), L('', { span: 2 }), L('')]);
+      b.push({ t: 'table', w: [17, 10, 23, 17, 13, 20], rowH: 1300, rows: T });
+      b.push({ t: 'blank' });
+      b.push(P('rb18', '세한대학교 산학협력단장 귀하'));
+    });
+    return { title: `${proj.plan.name || '사업'} 비목별 정산내역서`, blocks: b, page: 'form' };
+  }
+
+  /* ---------- 선금 신청 서류 (업체 제출용 5종) ---------- */
+  function buildAdvance(st, proj) {
+    const a = proj.adv || {}, m = svcOf(proj), v = venOf(proj), nm = svcName(proj), tot = svcTotal(proj), b = [];
+    const W = svcKind(proj) === 'work', wd = W ? '공사' : '용역', amt = Number(String(a.amount || '').replace(/[^0-9]/g, '')) || 0;
+    const bond = Number(String(a.bond || '').replace(/[^0-9]/g, '')) || amt;
+    const d = parseD(a.date), dt = d ? `${d.y}년  ${d.m}월  ${d.d}일` : '      년     월     일';
+    const TO = '세한대학교 당진캠퍼스 산학협력단 귀중';
+    const money = n => n ? `금${krNum(n)}원정(₩${won(n)})` : '';
+    const sign = () => { b.push({ t: 'blank' }); b.push(P('center', dt)); b.push({ t: 'blank' }); b.push(P('right', `주    소 : ${v.addr || ''}`)); b.push(P('right', `상    호 : ${v.name || ''}`)); b.push(P('right', `대 표 자 : ${spaced(v.ceo || '') || '          '}   (인)`)); b.push({ t: 'blank' }); b.push(P('rb13c', TO)); };
+    const page = (tag, ttl, first) => { if (!first) b.push({ t: 'pagebreak' }); b.push(P('small', tag)); b.push({ t: 'table', w: [1], rowH: 2600, pb: !first, rows: [[{ x: ttl, a: 'c', ch: 9, bf: 10 }]] }); b.push({ t: 'blank' }); };
+    // 1. 선금 신청 공문
+    page('[붙임 1] 선금의 신청(계약상대자 → 발주자)', '선 금 신 청', true);
+    b.push(P(null, B('수    신 : '), '세한대학교 당진캠퍼스 산학협력단장'));
+    b.push(P(null, B('제    목 : '), `${nm} 선금 신청서 제출`));
+    b.push({ t: 'blank' });
+    b.push(P(null, '1. 귀교의 무궁한 발전을 기원합니다.'));
+    b.push(P(null, `2. 「${nm}」 ${josa(wd,"과","와")} 관련하여 아래와 같이 선금을 신청합니다.`));
+    [['계약 금액', money(tot)], ['계약 일자', fmtDate(m.contractDate)], [W ? '착공 일자' : '착수 일자', fmtDate(m.startDate || m.contractDate)], [W ? '준공 예정 일자' : '완료 예정 일자', fmtDate(m.endDate || proj.plan.dateEnd)], ['선금 신청액', money(amt)]].forEach(([l, x], i) => b.push(P('ind1', `${KO[i]}. ${l} : ${x}`)));
+    b.push({ t: 'blank' });
+    attachBlocks(['선금지급신청서', '선금신청사유서', '선금사용계획서', '선금사용각서']).forEach(x => b.push(x));
+    b.push({ t: 'blank' });
+    b.push(P('rb13c', `${v.name || '○○○○'} 대표 ${spaced(v.ceo || '') || '○ ○ ○'}`));
+    // 2. 선금지급신청서
+    page('[붙임 2] 선금지급신청서', '선 금 지 급 신 청 서');
+    b.push(P('fh', '1. 계약현황'));
+    b.push({ t: 'table', w: [22, 78], rowH: 1900, rows: [[{ x: '계  약  명', h: true, a: 'c' }, { x: nm, a: 'l' }], [{ x: '계 약 금 액', h: true, a: 'c' }, { x: money(tot), a: 'l' }], [{ x: '계  약  일', h: true, a: 'c' }, { x: fmtDate(m.contractDate), a: 'l' }], [{ x: W ? '착  공  일' : '착  수  일', h: true, a: 'c' }, { x: fmtDate(m.startDate || m.contractDate), a: 'l' }], [{ x: W ? '준공 예정일' : '완료 예정일', h: true, a: 'c' }, { x: fmtDate(m.endDate || proj.plan.dateEnd), a: 'l' }]] });
+    b.push({ t: 'blank' });
+    b.push(P('fh', '2. 선금 지급 신청내역'));
+    b.push({ t: 'table', w: [40, 40, 20], rowH: 1900, rows: [['선금 신청액', '잔액', '비율'].map(x => ({ x, h: true, a: 'c' })), [{ x: amt ? won(amt) : '', a: 'r' }, { x: amt ? won(tot - amt) : '', a: 'r' }, { x: amt && tot ? `${(amt / tot * 100).toFixed(1)}%` : '', a: 'c' }]] });
+    b.push({ t: 'blank' });
+    b.push(P('center', '위와 같이 선금급을 신청합니다.'));
+    sign();
+    // 3. 선금신청사유서
+    page('[붙임 3] 선금신청사유서', '선 금 급 신 청 사 유 서');
+    [[`${wd}명`, nm], ['계약금액', money(tot)], ['계약기간', [fmtDate(m.contractDate), fmtDate(m.endDate || proj.plan.dateEnd)].filter(Boolean).join(' ~ ')], ['선금신청금액', money(amt)], ['선금보증금액', money(bond)]].forEach(([l, x], i) => b.push(P(null, `${i + 1}. ${l} : ${x}`)));
+    b.push({ t: 'blank' });
+    b.push(P('pre', `신청사유 : ${a.reason || `상기 ${wd}에 소요되는 자재 및 경비를 사전 구매 확보함으로써 원활한 ${josa(wd,"을","를")} 추진하기 위해 선금을 요청하고자 이 서류를 제출합니다.`}`));
+    sign();
+    // 4. 선금사용계획서
+    page('[붙임 4] 선금사용계획서', '선 금 급 사 용 계 획');
+    [[`${wd}명`, nm], ['계약금액', money(tot)], ['계약년월일', fmtDate(m.contractDate)], [W ? '착공년월일' : '착수년월일', fmtDate(m.startDate || m.contractDate)], [W ? '준공기한' : '완료기한', fmtDate(m.endDate || proj.plan.dateEnd)], ['선금 신청금액', money(amt)]].forEach(([l, x], i) => b.push(P(null, `${i + 1}. ${l} : ${x}`)));
+    b.push(P(null, '7. 사용계획'));
+    b.push(P('right', '(단위 : 원)'));
+    const pr = lines(a.plan).map(x => x.split('|').map(s => s.trim()));
+    const sum = i => pr.reduce((s0, r) => s0 + (Number(String(r[i] || '').replace(/[^0-9]/g, '')) || 0), 0);
+    b.push({ t: 'table', w: [30, 25, 25, 20], rowH: 1700, rows: [['비목별', '계약금액', '사용계획금액', '비고'].map(x => ({ x, h: true, a: 'c' }))].concat((pr.length ? pr : [['', '', '', ''], ['', '', '', ''], ['', '', '', '']]).map(r => [{ x: r[0] || '', a: 'c' }, { x: r[1] ? won(Number(String(r[1]).replace(/[^0-9]/g, '')) || 0) : '', a: 'r' }, { x: r[2] ? won(Number(String(r[2]).replace(/[^0-9]/g, '')) || 0) : '', a: 'r' }, { x: r[3] || '', a: 'c' }])).concat([[{ x: '합계', h: true, a: 'c' }, { x: pr.length ? won(sum(1)) : '', a: 'r' }, { x: pr.length ? won(sum(2)) : '', a: 'r' }, { x: '', a: 'c' }]]) });
+    sign();
+    // 5. 선금사용각서
+    page('[붙임 5] 선금사용각서', '각        서');
+    ['1. 수령한 선금은 노임지급 및 자재확보 등 당해 계약목적 달성을 위한 용도 이외의 다른 목적에 사용하지 않겠으며, 선금전액을 사용한 후에는 해당 증빙자료를 첨부한 사용내역서를 귀 기관에 제출하겠습니다.',
+      '2. 선금을 전액 정산하기 이전에는 계약에 의하여 발생한 권리 의무를 제3자에게 양도하지 않겠으며, 선금의 정산에 대하여는 귀 기관의 결정에 따르겠습니다.',
+      '3. 선금을 지급한 이후에 계약의 해제 또는 해지, 선금지급조건 위배, 사고이월 등으로 반환이 불가피한 경우, 정당한 사유 없이 선금수령일부터 15일 이내에 선금을 배분하지 않은 경우와 같은 각각의 반환사유 발생 시 귀 기관의 반환청구(반환금액의 결정, 반환기한의 지정 및 반환조건 등)에 전적으로 따르겠으며, 특히 본인의 귀책사유에 의할 경우에는 당해 선금잔액에 대한 이자상당액을 가산하여 반환하도록 하겠습니다.',
+      '4. 본인은 선금 수령사실을 5일 이내에 공동수급체 구성원 및 하수급업자에게 서면통지하고, 선금수령일로부터 15일 이내에 공동수급체 구성원 및 하수급업자에게 선금을 배분하겠으며, 만약 본인이 선금 배분의무를 이행하지 않았을 경우 발주기관에서 당해 선금을 회수하여 공동수급체 구성원 또는 하수급업자에게 직접 지급하더라도 이의를 제기치 않겠습니다.',
+      '5. 선금반환사유가 발생할 경우 본인이 제출한 선금보증서를 통하여 선금환수절차가 진행됨을 깊이 인식하고 그에 따른 발주기관의 환수조치에 적극적으로 협조하겠습니다.',
+      '6. 상기내용 이외에는 지방자치단체 입찰 및 계약집행기준 제6장 선금 및 대가지급요령(행정안전부 예규)의 규정을 준수하겠으며, 기타 선금지급에 대한 사항에 대하여도 귀 기관의 결정 또는 요구에 따르겠습니다.'].forEach(x => { b.push(P('pre', x)); b.push({ t: 'blank' }); });
+    sign();
+    return { title: `${nm} 선금 신청 서류`, blocks: b, page: 'agree' };
+  }
+
+  /* ---------- 문서별 필수 항목 ---------- */
+  function missing(st, proj, view) {
+    const p = proj.plan || {}, r = proj.result || {}, m = svcOf(proj), v = venOf(proj), w = [], need = (ok, l) => { if (!ok) w.push(l); };
+    const sv = isSvc(proj);
+    if (view === 'info') { need(p.name, (SUB[proj.sub] || {}).nameLabel || "사업명"); if (!sv) need(p.dateStart, '일시'); }
+    if (view === 'req') need(p.docNo, '내부결재(계획안) 문서번호');
+    if (view === 'contract') { need(v.name, '계약 업체명'); need(m.contractDate, '계약일'); need(svcTotal(proj), '계약금액'); }
+    if (view === 'start') { need(m.contractDate, '계약일'); need(m.startDate, svcKind(proj) === 'work' ? '착공일' : '착수일'); }
+    if (view === 'done') need(m.doneDate, svcKind(proj) === 'work' ? '준공일' : '완료일');
+    if (view === 'sinsp') { need(m.inspDate, '검수일'); need(m.inspName, '확인자 성명'); }
+    if (view === 'insp') need((proj.insp || {}).date, '검수일');
+    if (view === 'result' || view === 'rplan') { need(lines(r.outcomes).length || (proj.sub === 'meeting' && mtgResultLines(proj).length), '주요 결과'); if (view === 'result') need(r.reportDate, '작성일'); }
+    if (view === 'minutes') { need(attOf(proj).length, '참석자 명단'); need(mtgItems(proj).some(x => x.notes || x.concl || x.vote), '안건별 회의 내용'); }
+    if (view === 'expert') need(expertsOf(proj).length, '외부위원(지급 대상자)');
+    if (view === 'chg') { need(chgOf(proj).reason, '변경사유'); need(lines(chgOf(proj).rows).length, '변경내용'); }
+    if (view === 'settle') { need((proj.settle || {}).date, '작성일'); need(actualRows(proj).some(x => rowAmt(x) > 0), '실제 집행 내역'); need(st.taskName, '사업과제명(내 정보 설정)'); }
+    if (view === 'adv') { need((proj.adv || {}).amount, '선금 신청액'); need(m.contractDate, '계약일'); need(v.name, '계약 업체명'); }
+    return w;
+  }
+
+  G.SehanCore = { buildSvcResult, buildChange, changeTitle, buildSettle, buildAdvance, missing, buyTotal, pageBox, addExtra, toPasteHTML, docTitleLine, pasteBlocks, MKIND, mkind, mtgItems, attSummary, expertsOf, expertFee, attWord, buildMtgPlan, buildNotice, buildAttendance, buildMinutes, buildResolution, buildExpertPlan, buildExpertReport, buildConsent, buildMouPlan, buildMouAgree, buildFieldPlan, buildFieldExpert, buildFieldCV, buildFieldSign, buildFieldExpertReport, fExperts, isSvc, svcKind, buildSvcPlan, buildTask, buildSvcCoop, buildContract, buildStart, buildDone, buildSvcInsp, taskSecs, TASK_SECS, svcTotal, isDirect, conRows, svcSentence, MOU_ART, mouArticles, kTime, goodsResultSentence, buildInspect, isGoods, PAY, buildCoop, buildBuyForm, reqRows, reqTitle, reqSentence, reqAttach, buildResultPlan, buildReceipts, cardRows, receiptDesc, resultSentence, attachList, relList, josa, autoSentence, SUB, CHECKLIST, buildPlan, buildResult, checks, toHTML, toText, toHWPX, DOC_CSS, amountText, krNum, won, fmtPeriod, sumRows, rowAmt, calcText, planTitle, resultTitle };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -2425,7 +2643,7 @@ const BUDGET = {"items": ["인건비", "장학금", "교육·연구 프로그램
 'use strict';
 const C = window.SehanCore;
 const KEY = 'sehan-docs-v1';
-const DEF_SETTINGS = { org:'세한대학교 충남앵커사업단', center:'', task:'', manager:'', phone:'', email:'', pi:'', period:'', funder:'충남RISE센터', taskName:'', totalText:'', inspPos:'세한대학교 당진산학협력단 직원', inspName:'', witPos:'세한대학교 충남앵커사업단장', witName:'', privName1:'', privPos1:'', privTel1:'', privName2:'', privPos2:'', privTel2:'' };
+const DEF_SETTINGS = { org:'세한대학교 충남앵커사업단', center:'', task:'', manager:'', phone:'', email:'', pi:'', period:'', funder:'충남RISE센터', taskName:'', totalText:'', chief:'', fundType:'교외', inspPos:'세한대학교 당진산학협력단 직원', inspName:'', witPos:'세한대학교 충남앵커사업단장', witName:'', privName1:'', privPos1:'', privTel1:'', privName2:'', privPos2:'', privTel2:'' };
 const OLD_DEFAULT_REL = '충남 지역혁신 중심 대학지원체계(RISE) 「4-③ 탄소중립 활성화 지원」';
 function migrate(p){
   if (!Array.isArray(p.plan.related)) p.plan.related = String(p.plan.related||'').split('\n').map(x=>x.trim()).filter(x => x && x !== OLD_DEFAULT_REL);
@@ -2718,6 +2936,7 @@ function render(){
       ${fld(rs,'title','제목 (비우면 자동, 결과보고 기안문에도 같이 쓰여요)',{ph:C.resultTitle(S.settings,{...p,result:{...rs,title:''}})})}
       ${fld(rs,'host','주관 (비우면 설정의 기관명)',{ph:S.settings.org})}
       ${fld(rs,'outcomes','주요 결과 (한 줄에 하나씩)',{type:'textarea',ph:p.sub==='meeting'?'예: 제1안 : 2026년 사업계획 변경(안) - 원안가결':''})}
+      ${sub.svc ? fld(rs,'deliverables',({event:'행사 성과',edu:'교육 성과',research:'최종 연구성과물',work:'시공 내역',dev:'납품 성과물'})[sub.svc]+' (한 줄에 하나씩)',{type:'textarea',rows:2}) : ''}
       <div class="row3">${fld(rs,'participants','참여인원',{type:'number'})}${fld(rs,'male','남',{type:'number'})}${fld(rs,'female','여',{type:'number'})}</div>
       <div class="row2">${fld(rs,'surveyN','만족도 조사 참여',{type:'number'})}${fld(rs,'satisfaction','전체 만족도',{ph:'예: 매우 만족(4.6/5.0)'})}</div>
       ${fld(rs,'good','잘된 점')}${fld(rs,'bad','문제점')}${fld(rs,'improve','개선 방안')}
@@ -2732,6 +2951,26 @@ function render(){
     <fieldset><legend>실제 집행 내역</legend><div class="hint">계획 예산이 복사돼 있어요. 실제로 쓴 금액은 「실사용액」에 적고, 결제 방법을 골라 주세요. 「카드」를 고른 건은 ③-1 영수증 붙임철로 뽑을 수 있어요.</div>${budgetEditor(rs.actual,'result')}
       <button class="btn sm" id="resetActual" style="margin-top:6px">계획 예산으로 다시 채우기</button></fieldset>`;
   }
+  if (view==='chg'){ const c = p.chg || (p.chg = {});
+    form += `<fieldset><legend>변경 기안문</legend><div class="hint" style="margin-bottom:8px">결재가 끝난 계획을 바꿀 때 써요. 예산이 바뀌면 ① 예산 세부내역을 고친 뒤 「변경 예산 표 넣기」에 체크하세요.</div>
+      ${fld(c,'title','제목 (비우면 자동)',{ph:C.changeTitle(S.settings,{...p,chg:{}})})}
+      ${fld(pl,'docNo','당초 계획(안) 문서번호 (관련에 들어가요)',{ph:'예: '+(S.settings.center||'○○센터')+'-59(2026.11.12.)'})}
+      ${fld(c,'what','바꾸는 것 (본문 문장에 들어가요)',{ph:'예: 세부 교육일정'})}
+      ${fld(c,'reason','변경사유 (한 줄에 하나씩)',{type:'textarea',rows:3,ph:'예: 강사 일정 변경에 따른 교육 시작일 조정'})}
+      ${fld(c,'rows','변경내용 (한 줄에 「구분 | 변경 전 | 변경 후」)',{type:'textarea',rows:4,ph:'예: 교육기간 | 2026.11.16.~12.17. | 2026.11.23.~12.23.'})}
+      <label class="ck" style="display:flex;gap:6px;align-items:center;margin:6px 0"><input type="checkbox" data-xc="withBudget" ${c.withBudget?'checked':''}> 변경 예산 표 넣기 (① 예산 세부내역을 그대로 써요)</label>
+      ${fld(c,'etc','기타 (비우면 「그 밖의 사항은 당초 계획과 같음」)')}
+      ${fld(c,'attach','붙임 (한 줄에 하나씩)',{type:'textarea',rows:2,ph:'예: 세부 교육일정 변경(안)'})}
+      ${fld(c,'sentence','본문 문장 (비우면 자동)',{type:'textarea',rows:2})}</fieldset>`; }
+  if (view==='settle'){ const s0 = p.settle || (p.settle = {});
+    form += `<fieldset><legend>비목별 정산내역서 (별지 제13호)</legend><div class="hint" style="margin-bottom:8px">결과보고 탭의 「실제 집행 내역」을 보조비목(운영비·업무추진비 등)별로 한 장씩 만들어요. 사용일은 집행 내역의 날짜 칸을 써요. 과제명·센터장·사업단장·사업기간·총액은 「내 정보 설정」에서 가져와요.</div>
+      ${fld(s0,'date','작성일',{type:'date'})}</fieldset>`; }
+  if (view==='adv'){ const a = p.adv || (p.adv = {});
+    form += `<fieldset><legend>선금 신청 서류 (업체 제출용 5종)</legend><div class="hint" style="margin-bottom:8px">선금 신청 공문·선금지급신청서·신청사유서·사용계획서·각서를 한 파일로 만들어요. 업체가 날인해서 선금보증증권과 함께 내면 돼요. 계약 정보는 ①·③에서 가져와요.</div>
+      <div class="row2">${fld(a,'amount','선금 신청액(원)',{ph:'예: 2370000'})}${fld(a,'bond','선금보증금액(원, 비우면 신청액)')}</div>
+      ${fld(a,'date','신청일',{type:'date'})}
+      ${fld(a,'reason','신청사유 (비우면 기본 문구)',{type:'textarea',rows:2})}
+      ${fld(a,'plan','사용계획 (한 줄에 「비목 | 계약금액 | 사용계획금액 | 비고」)',{type:'textarea',rows:3,ph:'예: 재료비 | 1500000 | 1500000 | 필라멘트 원료'})}</fieldset>`; }
   if (view==='info') form += checklistEditor(p, 'plan');
   try { if (currentDoc0().blocks.some(b => b.t==='kv')) form += extraEditor(p); } catch(e){}
   if (view==='req') form += checklistEditor(p, 'req');
@@ -2756,12 +2995,13 @@ function render(){
       <button class="tab ${view==='rcpt'?'on':''}" data-view="rcpt">④-1 영수증 붙임철</button>` : `${p.sub==='meeting' ? meetingTabs(p) : `<button class="tab ${view==='result'?'on':''}" data-view="result">② 결과보고</button>
       <button class="tab ${view==='rplan'?'on':''}" data-view="rplan">③ 결과보고 기안문</button>
       <button class="tab ${view==='rcpt'?'on':''}" data-view="rcpt">③-1 영수증 붙임철</button>${p.sub==='lecture' ? `<button class="tab ${view==='frep'?'on':''}" data-view="frep">③-2 전문가활용 보고서</button>` : ''}`}`}
+      <span class="tabx">추가 서류</span><button class="tab ${view==='chg'?'on':''}" data-view="chg">변경 기안</button><button class="tab ${view==='settle'?'on':''}" data-view="settle">정산내역서</button>${sub.svc ? `<button class="tab ${view==='adv'?'on':''}" data-view="adv">선금 신청</button>` : ''}
     </div>
     <div class="form" id="form">${form}</div>
   </section>
   <section class="panel">
-    <div class="pv-bar">${docsOf(p).some(([v]) => v===showDoc) ? `<button class="btn ${docDone(p,showDoc)?'okd':''}" id="btnDocDone" title="목차의 이 서류 앞에 초록 불이 켜져요">${docDone(p,showDoc)?'✓ 작성 완료':'작성 완료 표시'}</button>` : ''}${showDoc==='req' && !sub.svc ? `<span class="seg"><button class="btn sm ${reqDoc==='coop'?'on':''}" data-rd="coop">협조전</button><button class="btn sm ${reqDoc==='form'?'on':''}" data-rd="form">물품 구매 신청서</button></span>` : `<b>${{info:'기안문',rplan:'결과보고 기안문',result:'결과보고서',rcpt:'영수증 붙임철',insp:'물품검수조서',mplan:'개최 계획(안)',notice:'참석 안내 공문',att:C.attWord(p),minutes:'회의록',resol:'심의·의결서',expert:'외부위원 수당 지급 동의서',moup:'업무협약(MOU) 계획서',moua:'업무협약서(안)',req:'산단 계약 요청 협조전',task:'과업지시서',contract:'계약 체결 보고',start:C.svcKind(p)==='work'?'착공계':'착수계',done:C.svcKind(p)==='work'?'준공계':'완료계',sinsp:'검수조서',fplan:'현장견학 계획(안)',fexp:'전문가 활용 계획서',fcv:'강사 이력서',fsign:'참여자 서명부',frep:'전문가활용 보고서'}[showDoc]} 미리보기</b>`}<span class="grow"></span>
-      ${(showDoc==='info'||showDoc==='rplan'||showDoc==='notice'||showDoc==='contract'||(showDoc==='req'&&(reqDoc==='coop'||sub.svc)))?'<button class="btn" id="btnCopyT">제목 복사</button><button class="btn" id="btnCopy">전자결재 본문 복사</button>':''}
+    <div class="pv-bar">${docsOf(p).some(([v]) => v===showDoc) ? `<button class="btn ${docDone(p,showDoc)?'okd':''}" id="btnDocDone" title="목차의 이 서류 앞에 초록 불이 켜져요">${docDone(p,showDoc)?'✓ 작성 완료':'작성 완료 표시'}</button>` : ''}${showDoc==='req' && !sub.svc ? `<span class="seg"><button class="btn sm ${reqDoc==='coop'?'on':''}" data-rd="coop">협조전</button><button class="btn sm ${reqDoc==='form'?'on':''}" data-rd="form">물품 구매 신청서</button></span>` : `<b>${{chg:'변경 기안문',settle:'비목별 정산내역서',adv:'선금 신청 서류 (업체 제출용)',info:'기안문',rplan:'결과보고 기안문',result:'결과보고서',rcpt:'영수증 붙임철',insp:'물품검수조서',mplan:'개최 계획(안)',notice:'참석 안내 공문',att:C.attWord(p),minutes:'회의록',resol:'심의·의결서',expert:'외부위원 수당 지급 동의서',moup:'업무협약(MOU) 계획서',moua:'업무협약서(안)',req:'산단 계약 요청 협조전',task:'과업지시서',contract:'계약 체결 보고',start:C.svcKind(p)==='work'?'착공계':'착수계',done:C.svcKind(p)==='work'?'준공계':'완료계',sinsp:'검수조서',fplan:'현장견학 계획(안)',fexp:'전문가 활용 계획서',fcv:'강사 이력서',fsign:'참여자 서명부',frep:'전문가활용 보고서'}[showDoc]} 미리보기</b>`}<span class="grow"></span>
+      ${(showDoc==='info'||showDoc==='chg'||showDoc==='rplan'||showDoc==='notice'||showDoc==='contract'||(showDoc==='req'&&(reqDoc==='coop'||sub.svc)))?'<button class="btn" id="btnCopyT">제목 복사</button><button class="btn" id="btnCopy">전자결재 본문 복사</button>':''}
       ${showDoc==='rcpt'?'<button class="btn" id="btnPrint">바로 인쇄</button>':''}
       <button class="btn" id="btnPdf">PDF 저장</button>
       <button class="btn primary" id="btnHwpx">HWPX 내려받기</button>
@@ -2824,7 +3064,7 @@ function fieldForms(p, view){
 }
 function fieldTabs(p){
   const t = (v, l) => `<button class="tab ${view===v?'on':''}" data-view="${v}">${l}</button>`;
-  return t('fplan','①-1 현장견학 계획(안)') + t('fexp','①-2 전문가 활용 계획서') + t('fsign','② 서명부') + t('result','③ 결과보고') + t('rplan','④ 결과보고 기안문') + t('rcpt','④-1 영수증 붙임철') + t('frep','④-2 전문가활용 보고서');
+  return t('fplan','①-1 현장견학 계획(안)') + t('fexp','①-2 전문가 활용 계획서') + t('req','①-3 산단 요청') + t('fsign','② 서명부') + t('result','③ 결과보고') + t('rplan','④ 결과보고 기안문') + t('rcpt','④-1 영수증 붙임철') + t('frep','④-2 전문가활용 보고서');
 }
 /* ---------- 용역 (2천만원 이하 수의계약) ---------- */
 const SVC_VIEWS = ['task','contract','start','done','sinsp'];
@@ -2891,11 +3131,11 @@ function svcTabs(p){
 const MTG_VIEWS = ['mplan','notice','att','minutes','resol','expert'];
 function meetingTabs(p){
   const t = (v, l) => `<button class="tab ${view===v?'on':''}" data-view="${v}">${l}</button>`;
-  return t('mplan','①-1 개최 계획(안)') + t('notice','①-2 참석 안내 공문') + t('att','② '+C.attWord(p)) + t('minutes','③ 회의록') + (C.mkind(p)==='committee' ? t('resol','③-1 심의·의결서') : '') + t('result','④ 결과보고') + t('rplan','⑤ 결과보고 기안문') + t('rcpt','⑤-1 영수증 붙임철') + t('expert','⑤-2 외부위원 수당');
+  return t('mplan','①-1 개최 계획(안)') + t('notice','①-2 참석 안내 공문') + t('req','①-3 산단 요청') + t('att','② '+C.attWord(p)) + t('minutes','③ 회의록') + (C.mkind(p)==='committee' ? t('resol','③-1 심의·의결서') : '') + t('result','④ 결과보고') + t('rplan','⑤ 결과보고 기안문') + t('rcpt','⑤-1 영수증 붙임철') + t('expert','⑤-2 외부위원 수당');
 }
-function fixView(p){ const g = C.isGoods(p), sv = C.isSvc(p); if (p.sub!=='field' && FIELD_VIEWS.includes(view) && !(p.sub==='lecture' && ['fexp','fcv','frep'].includes(view))) view='info'; if (p.sub==='field' && view==='req') view='info'; if (!sv && SVC_VIEWS.includes(view)) view='info'; if (sv && (view==='rcpt' || view==='insp')) view='info'; if (!g && view==='insp') view='info'; if (p.sub!=='meeting' && MTG_VIEWS.includes(view)) view='info'; if (p.sub!=='mou' && (view==='moup'||view==='moua')) view='info'; if (p.sub==='meeting' && view==='req') view='info'; if (view==='resol' && C.mkind(p)!=='committee') view='minutes'; }
+function fixView(p){ const g = C.isGoods(p), sv = C.isSvc(p); if (p.sub!=='field' && FIELD_VIEWS.includes(view) && !(p.sub==='lecture' && ['fexp','fcv','frep'].includes(view))) view='info'; if (!sv && view==='adv') view='info'; if (!sv && SVC_VIEWS.includes(view)) view='info'; if (sv && (view==='rcpt' || view==='insp')) view='info'; if (!g && view==='insp') view='info'; if (p.sub!=='meeting' && MTG_VIEWS.includes(view)) view='info'; if (p.sub!=='mou' && (view==='moup'||view==='moua')) view='info'; if (view==='resol' && C.mkind(p)!=='committee') view='minutes'; }
 function currentDoc(){ const p = cur(); return C.addExtra(currentDoc0(), (p.extraKv||{})[view]); }
-function currentDoc0(){ const p = cur(), st = S.settings; return view==='mplan' ? C.buildMtgPlan(st,p) : view==='notice' ? C.buildNotice(st,p) : view==='att' ? C.buildAttendance(st,p) : view==='minutes' ? C.buildMinutes(st,p) : view==='resol' ? C.buildResolution(st,p) : view==='expert' ? C.buildConsent(st,p) : view==='moup' ? C.buildMouPlan(st,p) : view==='moua' ? C.buildMouAgree(st,p) : view==='insp' ? C.buildInspect(st,p) : view==='fplan' ? C.buildFieldPlan(st,p) : view==='fexp' ? C.buildFieldExpert(st,p) : view==='fsign' ? C.buildFieldSign(st,p) : view==='frep' ? C.buildFieldExpertReport(st,p) : view==='task' ? C.buildTask(st,p) : view==='contract' ? C.buildContract(st,p) : view==='start' ? C.buildStart(st,p) : view==='done' ? C.buildDone(st,p) : view==='sinsp' ? C.buildSvcInsp(st,p) : view==='req' ? (reqDoc==='form' && !C.isSvc(p) ? C.buildBuyForm(st,p) : C.buildCoop(st,p)) : view==='result' ? C.buildResult(st,p) : view==='rplan' ? C.buildResultPlan(st,p) : view==='rcpt' ? C.buildReceipts(st,p) : C.buildPlan(st,p); }
+function currentDoc0(){ const p = cur(), st = S.settings; return view==='mplan' ? C.buildMtgPlan(st,p) : view==='notice' ? C.buildNotice(st,p) : view==='att' ? C.buildAttendance(st,p) : view==='minutes' ? C.buildMinutes(st,p) : view==='resol' ? C.buildResolution(st,p) : view==='expert' ? C.buildConsent(st,p) : view==='moup' ? C.buildMouPlan(st,p) : view==='moua' ? C.buildMouAgree(st,p) : view==='insp' ? C.buildInspect(st,p) : view==='fplan' ? C.buildFieldPlan(st,p) : view==='fexp' ? C.buildFieldExpert(st,p) : view==='fsign' ? C.buildFieldSign(st,p) : view==='frep' ? C.buildFieldExpertReport(st,p) : view==='task' ? C.buildTask(st,p) : view==='contract' ? C.buildContract(st,p) : view==='start' ? C.buildStart(st,p) : view==='done' ? C.buildDone(st,p) : view==='sinsp' ? C.buildSvcInsp(st,p) : view==='req' ? (reqDoc==='form' && !C.isSvc(p) ? C.buildBuyForm(st,p) : C.buildCoop(st,p)) : view==='chg' ? C.buildChange(st,p) : view==='settle' ? C.buildSettle(st,p) : view==='adv' ? C.buildAdvance(st,p) : view==='result' ? C.buildResult(st,p) : view==='rplan' ? C.buildResultPlan(st,p) : view==='rcpt' ? C.buildReceipts(st,p) : C.buildPlan(st,p); }
 // 미리보기: 종이 폭(A4 794px)과 쪽 여백을 한글과 똑같이 두고, 화면이 좁으면 통째로 축소 (줄바꿈 위치가 한글과 같게)
 function fitSheet(){ const el = document.getElementById('sheet'); if (!el) return; const o = el.parentElement, w = o.clientWidth - 36; el.style.zoom = w > 0 && w < 794 ? (w/794).toFixed(4) : ''; }
 function drawPreview(){ const el = document.getElementById('sheet'); if (!el) return; const d = currentDoc(), m = C.pageBox(d); el.style.padding = `${m.t}px ${m.r}px ${m.b}px ${m.l}px`; el.innerHTML = C.toHTML(d); fitSheet(); }
@@ -2907,7 +3147,7 @@ function bindForm(){
   const target = () => view==='result' ? p.result : p.plan;
   f.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => {
     const k = el.dataset.k;
-    const obj = (view==='info' || k==='docNo') ? p.plan : view==='req' ? p.req : view==='insp' ? p.insp : p.result;
+    const obj = (view==='info' || k==='docNo') ? p.plan : view==='req' ? p.req : view==='insp' ? p.insp : ['chg','settle','adv'].includes(view) ? (p[view] = p[view] || {}) : p.result;
     obj[k] = el.value; touch(); drawPreview(); renderTopIfName(k); refreshWarns();
   }));
   f.querySelectorAll('div.budget').forEach(tb => {
@@ -2990,11 +3230,12 @@ function bindForm(){
   f.querySelectorAll('[data-m]').forEach(el => el.addEventListener(el.tagName==='SELECT'?'change':'input', () => { p.mtg = p.mtg || {}; p.mtg[el.dataset.m] = el.value; touch(); if (el.tagName==='SELECT') render(); else drawPreview(); }));
   f.querySelectorAll('[data-mk]').forEach(el => el.addEventListener(el.tagName==='SELECT'?'change':'input', () => { const i = +el.closest('[data-mi]').dataset.mi, L = (p.mtg.items = p.mtg.items || []), m = C.mtgItems(p)[i] || {}; let k = m._k; if (!(k >= 0)) { k = L.length; L[k] = {}; } L[k] = L[k] || {}; L[k].key = m.x; L[k][el.dataset.mk] = el.value; touch(); drawPreview(); }));
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { view = b.dataset.view; render(); }));
-  const bc = document.getElementById('btnCopy'); if (bc) bc.addEventListener('click', copyText); const bt = document.getElementById('btnCopyT'); if (bt) bt.addEventListener('click', copyTitle);
+  f.querySelectorAll('[data-xc]').forEach(el => el.addEventListener('change', () => { const o = (p[view] = p[view] || {}); o[el.dataset.xc] = el.checked; touch(); drawPreview(); }));
+  const bc = document.getElementById('btnCopy'); if (bc) bc.addEventListener('click', () => gate(copyText)); const bt = document.getElementById('btnCopyT'); if (bt) bt.addEventListener('click', copyTitle);
   const bdd = document.getElementById('btnDocDone'); if (bdd) bdd.addEventListener('click', () => { p.docDone = p.docDone || {}; p.docDone[view] = !p.docDone[view]; touch(); render(); });
-  document.getElementById('btnPdf').addEventListener('click', printPdf);
+  document.getElementById('btnPdf').addEventListener('click', () => gate(printPdf));
   const bp = document.getElementById('btnPrint'); if (bp) bp.addEventListener('click', () => printPdf(true));
-  document.getElementById('btnHwpx').addEventListener('click', downloadHwpx);
+  document.getElementById('btnHwpx').addEventListener('click', () => gate(downloadHwpx));
 }
 function renderTopIfName(k){ if (k==='name') renderTop(); }
 function refreshWarns(){
@@ -3009,6 +3250,7 @@ function refreshWarns(){
 /* ---------- 출력 ---------- */
 const safeName = s => String(s).replace(/[\\/:*?"<>|]/g,'_').slice(0,120);
 function downloadBlob(data, name, type){ const b = new Blob([data],{type}); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+async function gate(fn){ const ms = C.missing(S.settings, cur(), view); if (ms.length && !(await ask(`비어 있는 항목이 있어요 : ${ms.join(', ')}\n그래도 계속할까요?`, {ok:'그래도 계속'}))) return; fn(); }
 function downloadHwpx(){ const d = currentDoc(); downloadBlob(C.toHWPX(d, HEADER_XML), safeName(d.title)+'.hwpx', 'application/hwp+zip'); toast('HWPX 파일을 내려받았어요.'); }
 function printPdf(direct){ const d = currentDoc(); const pa = document.getElementById('printArea'); pa.innerHTML = `<div class="sheet">${C.toHTML(d)}</div>`; const old = document.title; document.title = safeName(d.title); toast(direct===true ? '인쇄 창에서 프린터를 고르고 「인쇄」를 누르세요. 크기는 A4, 배율 100%로 맞춰 주세요.' : '인쇄 창에서 「PDF로 저장」을 고르세요.'); setTimeout(()=>{ window.print(); document.title = old; }, 300); }
 // 서식(HTML)과 일반 글자를 함께 클립보드에 담는다
@@ -3226,7 +3468,7 @@ document.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click',
 document.getElementById('projSel').addEventListener('change', e => e.target.value ? openProject(e.target.value) : goHome());
 document.getElementById('btnSettings').addEventListener('click', () => {
   const st = S.settings;
-  document.getElementById('settingsForm').innerHTML = `${fld(st,'org','사업단명')}${fld(st,'center','센터명')}<div class="row2">${fld(st,'manager','담당자')}${fld(st,'phone','연락처')}</div>${fld(st,'email','이메일')}<div class="hint" style="margin:10px 0 4px"><b>물품 구매 신청서 「1. 사업과제」</b></div><div class="row2">${fld(st,'pi','사업책임자(성명)')}${fld(st,'period','사업기간')}</div><div class="row2">${fld(st,'funder','사업비 지원기관')}${fld(st,'taskName','사업과제명')}</div>${fld(st,'totalText','사업비 총액')}<div class="hint" style="margin:10px 0 4px"><b>물품검수조서 기본 검수인·입회인</b></div><div class="row2">${fld(st,'inspPos','검수인 직위')}${fld(st,'inspName','검수인 성명')}</div><div class="row2">${fld(st,'witPos','입회인 직위')}${fld(st,'witName','입회인 성명')}</div><div class="hint" style="margin:10px 0 4px"><b>수당 지급 동의서 「개인정보 관리 책임자」</b></div><div class="row3">${fld(st,'privName1','성명 1')}${fld(st,'privPos1','직위')}${fld(st,'privTel1','연락처')}</div><div class="row3">${fld(st,'privName2','성명 2')}${fld(st,'privPos2','직위')}${fld(st,'privTel2','연락처')}</div>`;
+  document.getElementById('settingsForm').innerHTML = `${fld(st,'org','사업단명')}${fld(st,'center','센터명')}<div class="row2">${fld(st,'manager','담당자')}${fld(st,'phone','연락처')}</div>${fld(st,'email','이메일')}<div class="hint" style="margin:10px 0 4px"><b>물품 구매 신청서 「1. 사업과제」</b></div><div class="row2">${fld(st,'pi','사업책임자(성명)')}${fld(st,'period','사업기간')}</div><div class="row2">${fld(st,'funder','사업비 지원기관')}${fld(st,'taskName','사업과제명')}</div>${fld(st,'totalText','사업비 총액')}<div class="row2">${fld(st,'chief','사업단장(성명)')}${fld(st,'fundType','사업비 종류',{ph:'교외'})}</div><div class="hint" style="margin:10px 0 4px"><b>물품검수조서 기본 검수인·입회인</b></div><div class="row2">${fld(st,'inspPos','검수인 직위')}${fld(st,'inspName','검수인 성명')}</div><div class="row2">${fld(st,'witPos','입회인 직위')}${fld(st,'witName','입회인 성명')}</div><div class="hint" style="margin:10px 0 4px"><b>수당 지급 동의서 「개인정보 관리 책임자」</b></div><div class="row3">${fld(st,'privName1','성명 1')}${fld(st,'privPos1','직위')}${fld(st,'privTel1','연락처')}</div><div class="row3">${fld(st,'privName2','성명 2')}${fld(st,'privPos2','직위')}${fld(st,'privTel2','연락처')}</div>`;
   document.querySelectorAll('#settingsForm [data-k]').forEach(el => el.addEventListener(el.tagName==='SELECT'?'change':'input', () => { st[el.dataset.k] = el.value; S.settingsAt = Date.now(); save(); if (cur()) render(); }));
   document.getElementById('settingsForm').insertAdjacentHTML('beforeend', gSettingsHTML()); gSettingsBind();
   openModal('mSettings');
