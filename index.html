@@ -571,7 +571,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     it('소요예산', total ? amountText(total) : '');
     b.push(P('ind1', `${KO[k++]}. 예산세부내역`));
     b.push(budgetTable(p.budget, true));
-    b.push(P('ind1', `${KO[k++]}. ${label('결재방법')} : ${PAY[p.pay] || PAY.tax}`));
+    b.push(P('ind1', `${KO[k++]}. ${label('결제방법')} : ${PAY[p.pay] || PAY.tax}`));
     b.push({ t: 'blank' });
     const at = attachList(proj, 'plan');
     if (at.length) attachBlocks(at).forEach(x => b.push(x)); else b.push(P('body', '끝.'));
@@ -994,7 +994,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     if (sub.word === '임차') b.push(bul(`임차기간 : ${fmtPeriod(p)}`));
     b.push(bul(`납품일자 : ${fmtDate(q.date || r.deliv || '')}`));
     b.push(bul(`${label(sub.placeLabel)} : ${p.place || ''}`));
-    b.push(bul(`결재방법 : ${PAY[p.pay] || PAY.tax}`));
+    b.push(bul(`결제방법 : ${PAY[p.pay] || PAY.tax}`));
     sec(sub.word === '임차' ? '임차 결과' : '구매 결과');
     const oc = lines(r.outcomes);
     oc.forEach(x => b.push(bul(x.replace(/^[❑□-]\s*/, ''))));
@@ -1051,7 +1051,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
     const act = actualRows(proj), spent = sumRows(act);
     it('집행액', spent ? amountText(spent) : '');
     if (spent) { b.push(P('ind1', `${KO[k++]}. 예산세부내역`)); b.push(budgetTable(act, true)); }
-    it('결재방법', PAY[p.pay] || PAY.tax);
+    it('결제방법', PAY[p.pay] || PAY.tax);
     b.push({ t: 'blank' });
     const at = ['결과보고서', '물품검수조서'].concat(attachList(proj, 'result').filter(x => x !== '물품검수조서'));
     if (cardRows(proj).length) at.push('영수증 붙임철');
@@ -2544,7 +2544,7 @@ function render(){
       ${fld(pl,'goal',sub.word+' 목적 (「~을 위한」 앞에 들어가요)',{ph:'예: 교내 그린캠퍼스 구축'})}
       ${p.sub==='rental' ? `<div class="row2">${fld(pl,'dateStart','임차 시작일',{type:'date'})}${fld(pl,'dateEnd','임차 종료일 (하루면 비워두기)',{type:'date'})}</div><div class="row2">${fld(pl,'timeStart','시작 시각',{type:'time'})}${fld(pl,'timeEnd','종료 시각',{type:'time'})}</div>` : `${fld(pl,'dateStart','납품기한',{type:'date'})}`}
       ${fld(pl,'place',sub.placeLabel,{ph: p.sub==='purchase'?'예: 세한대학교 당진캠퍼스 근학관 104호':'예: 세한대학교 당진캠퍼스 운동장'})}
-      <div class="row2">${fld(pl,'vendor',p.sub==='purchase'?'구매업체':'임대업체',{ph:'예: 고운빛조명'})}<label class="f">결재방법<select data-k="pay">${Object.entries(C.PAY).map(([v,l])=>`<option value="${v}" ${(pl.pay||'tax')===v?'selected':''}>${l}</option>`).join('')}</select></label></div>
+      <div class="row2">${fld(pl,'vendor',p.sub==='purchase'?'구매업체':'임대업체',{ph:'예: 고운빛조명'})}<label class="f">결제방법<select data-k="pay">${Object.entries(C.PAY).map(([v,l])=>`<option value="${v}" ${(pl.pay||'tax')===v?'selected':''}>${l}</option>`).join('')}</select></label></div>
     </fieldset>` : `<fieldset><legend>기본 정보</legend>
       ${p.sub==='meeting' ? `<label class="f">회의 종류<select data-m="kind">${Object.entries(C.MKIND).map(([v,l])=>`<option value="${v}" ${C.mkind(p)===v?'selected':''}>${l}</option>`).join('')}</select><div class="hint">위원회를 고르면 「심의·의결서」 탭이 생기고, 안건이 제1안·제2안으로 붙어요.</div></label>` : ''}
       ${fld(pl,'name',sub.nameLabel,{ph: p.sub==='general'?'예: 충남앵커사업단 홍보 및 탄소중립 키링 만들기 행사':''})}
@@ -2666,7 +2666,7 @@ function render(){
   }
   if (view==='rplan' && !sub.svc){
     form += `<fieldset><legend>결과보고 기안문</legend>
-      <div class="hint" style="margin-bottom:8px">${sub.goods ? '③ 결과보고를 간추려서 자동으로 만들어요. 붙임은 결과보고서, 물품검수조서, 아래 체크한 증빙서류 순이고, 결재방법이 카드면 영수증 붙임철도 붙어요.' : '② 결과보고에 적은 내용을 간추려서 자동으로 만들어요. 행사명·일시·장소는 ①에서, 참석인원·주요결과·집행액은 ②에서 가져오고, 붙임 1번은 결과보고서, 카드 결제 건이 있으면 영수증 붙임철도 자동으로 붙어요.'}</div>
+      <div class="hint" style="margin-bottom:8px">${sub.goods ? '③ 결과보고를 간추려서 자동으로 만들어요. 붙임은 결과보고서, 물품검수조서, 아래 체크한 증빙서류 순이고, 결제방법이 카드면 영수증 붙임철도 붙어요.' : '② 결과보고에 적은 내용을 간추려서 자동으로 만들어요. 행사명·일시·장소는 ①에서, 참석인원·주요결과·집행액은 ②에서 가져오고, 붙임 1번은 결과보고서, 카드 결제 건이 있으면 영수증 붙임철도 자동으로 붙어요.'}</div>
       ${fld(rs,'sentence','본문 문장 (비우면 자동)',{type:'textarea',rows:2,ph:C.resultSentence(S.settings,p)})}
     </fieldset>`;
   }
@@ -2679,7 +2679,7 @@ function render(){
         <div class="row2"><label class="f">사용일<input type="date" data-rf="date" value="${esc(r.date||'')}"></label><label class="f">청구금액(실사용액, 원)<input data-rf="spent" inputmode="numeric" value="${esc(r.spent==null?'':r.spent)}" placeholder="${C.won(C.rowAmt({...r,spent:''}))}"></label></div>
         <label class="f">지출비목 (비우면 자동)<input data-rf="desc" value="${esc(r.desc||'')}" placeholder="${esc(C.receiptDesc(S.settings,p,{...r,desc:''}))}"></label>
         <div class="row2"><label class="f">영수증 매수<input data-rf="rc" inputmode="numeric" value="${esc(r.rc||'')}" placeholder="1"></label><label class="f">비고<input data-rf="rnote" value="${esc(r.rnote||'')}"></label></div></div>`).join('')
-      : `<p class="hint">${sub.goods ? '① 기본 정보의 결재방법이 「카드」일 때 품목마다 한 장씩 만들어져요.' : '카드로 결제한 항목이 아직 없어요. ② 결과보고 탭 「실제 집행 내역」에서 행마다 결제 방법(카드/전자세금계산서/기타)을 골라 주세요.'}</p>`}
+      : `<p class="hint">${sub.goods ? '① 기본 정보의 결제방법이 「카드」일 때 품목마다 한 장씩 만들어져요.' : '카드로 결제한 항목이 아직 없어요. ② 결과보고 탭 「실제 집행 내역」에서 행마다 결제 방법(카드/전자세금계산서/기타)을 골라 주세요.'}</p>`}
       <div class="hint">카드 결제 1건마다 한 장씩 만들어져요. 출력해서 영수증을 붙인 뒤 스캔해 올리시면 돼요.</div>
     </fieldset>`;
   }
