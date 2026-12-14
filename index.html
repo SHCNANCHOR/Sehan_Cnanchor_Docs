@@ -3253,6 +3253,22 @@ function downloadBlob(data, name, type){ const b = new Blob([data],{type}); cons
 async function gate(fn){ const ms = C.missing(S.settings, cur(), view); if (ms.length && !(await ask(`비어 있는 항목이 있어요 : ${ms.join(', ')}\n그래도 계속할까요?`, {ok:'그래도 계속'}))) return; fn(); }
 function downloadHwpx(){ const d = currentDoc(); downloadBlob(C.toHWPX(d, HEADER_XML), safeName(d.title)+'.hwpx', 'application/hwp+zip'); toast('HWPX 파일을 내려받았어요.'); }
 function printPdf(direct){ const d = currentDoc(); const pa = document.getElementById('printArea'); pa.innerHTML = `<div class="sheet">${C.toHTML(d)}</div>`; const old = document.title; document.title = safeName(d.title); toast(direct===true ? '인쇄 창에서 프린터를 고르고 「인쇄」를 누르세요. 크기는 A4, 배율 100%로 맞춰 주세요.' : '인쇄 창에서 「PDF로 저장」을 고르세요.'); setTimeout(()=>{ window.print(); document.title = old; }, 300); }
+// 미리보기에서 직접 드래그해 복사해도 전자결재용 서식(굴림체 12pt, 내어쓰기)으로 담는다
+document.addEventListener('copy', e => {
+  const sel = window.getSelection(), sh = document.getElementById('sheet');
+  if (!sel || sel.isCollapsed || !sh || !sh.contains(sel.anchorNode) || !sh.contains(sel.focusNode)) return;
+  try {
+    const d = currentDoc(), all = sh.innerText.replace(/\s+/g,''), got = sel.toString().replace(/\s+/g,'');
+    let html, text;
+    if (got.length >= all.length * 0.9) { html = C.toPasteHTML(d); text = C.toText(d); }
+    else {
+      const box = document.createElement('div'); for (let i = 0; i < sel.rangeCount; i++) box.appendChild(sel.getRangeAt(i).cloneContents());
+      box.querySelectorAll('[class],[style]').forEach(n => { n.removeAttribute('class'); n.style.removeProperty('zoom'); n.style.removeProperty('font-family'); n.style.removeProperty('font-size'); });
+      html = `<div style="font-family:굴림체,GulimChe,'굴림',Gulim;font-size:12pt;line-height:160%;">${box.innerHTML}</div>`; text = sel.toString();
+    }
+    e.clipboardData.setData('text/html', html); e.clipboardData.setData('text/plain', text); e.preventDefault();
+  } catch(_){}
+});
 // 서식(HTML)과 일반 글자를 함께 클립보드에 담는다
 async function copyRich(html, text){
   let ok = false;
