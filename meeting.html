@@ -59,11 +59,13 @@ main{display:grid;grid-template-columns:minmax(560px,1fr) minmax(0,1fr);gap:16px
 .add{border:1px dashed var(--line);background:transparent;color:var(--accent);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:12.5px}
 .add:hover{border-color:var(--accent)}
 .hint{background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:8px 10px;font-size:12.5px;margin-bottom:10px;line-height:1.5}
+body.nopv main{grid-template-columns:1fr}body.nopv main>section:last-child{display:none}
 .pvwrap{position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto;background:#e9ebef;border-radius:12px;padding:14px}
 .sheet{background:#fff;color:#000;padding:18px 20px;min-width:820px;font-family:'나눔명조','NanumMyeongjo','바탕',Batang,serif}
 .pv-title{text-align:center;font-size:20px;font-weight:700;margin-bottom:8px}.pv-title small{font-size:15px;font-weight:400}
 table.pv{width:100%;border-collapse:collapse;margin-bottom:10px;font-size:12px}
 table.t2{table-layout:fixed}
+table.t2 tr{content-visibility:auto;contain-intrinsic-size:auto 80px}
 table.pv th{background:#d8ffd8;border:1.5px solid #000;padding:3px;font-size:13px}
 table.pv th.big{font-size:15px}
 table.t1 td{border:1.5px solid #000;text-align:center;font-weight:700;padding:2px}
@@ -96,6 +98,7 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
   <button class="btn" id="btnImport">기존 hwpx 가져오기</button>
   <span class="grow"></span>
   <span class="pill off" id="sync">이 컴퓨터에만 저장</span>
+  <button class="btn" id="btnPv">미리보기 끄기</button>
   <button class="btn" id="btnSettings">공유 설정</button>
   <button class="btn" id="btnDrive" hidden>드라이브에 hwpx 저장</button>
   <button class="btn primary" id="btnHwpx">hwpx 내려받기</button>
@@ -163,7 +166,27 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
   }
   const deptList = m => m.order.map(id => m.depts[id]).filter(d => d && !d.deleted);
 
-  /* 지난 회차 → 새 회차: 금주 계획이 새 회차의 전주 실적이 된다 */
+  /* 지난 회차 → 새 회차
+     새 회차 전주 실적 = 지난 회차 금주 계획 (+ 좌동 풀기 + 일시·예산 같은 공통 줄 이어받기)
+     새 회차 금주 계획 = 새 전주 실적 그대로 복사 (맨 아래 현황 줄만 고치면 되도록) */
+  const labelOf = line => { const m = String(line).replace(/^[\s\-–.·ㆍ]*/, '').match(/^([^:：]{1,14}?)\s*[:：]/); return m ? m[1].replace(/\s+/g, '') : ''; };
+  const STATUSY = /추진|진행|현황|결과|계획|실적|상황|비고/;
+  function carryBody(prevBody, nextBody) {
+    const pl = String(prevBody || '').replace(/\r/g, '').split('\n');
+    let nl = String(nextBody || '').replace(/\r/g, '').split('\n');
+    // 좌동 → 지난 실적 내용
+    if (nl.some(l => /^[\s\-.]*좌동\s*$/.test(l))) nl = nl.flatMap(l => /^[\s\-.]*좌동\s*$/.test(l) ? pl : [l]);
+    const have = new Set(nl.map(labelOf).filter(Boolean));
+    const carry = [];
+    for (let i = 0; i < pl.length; i++) {
+      const lb = labelOf(pl[i]);
+      if (!lb || STATUSY.test(lb) || have.has(lb)) continue;
+      carry.push(pl[i]);
+      while (i + 1 < pl.length && /^\s*[·ㆍ•∙]/.test(pl[i + 1])) carry.push(pl[++i]); // 딸린 · 줄
+    }
+    const out = carry.concat(nl).join('\n').replace(/^\n+|\n+$/g, '');
+    return out;
+  }
   function rollover(old, date) {
     const m = newMeeting(date);
     m.meta.coop = JSON.parse(JSON.stringify(old.meta.coop || []));
@@ -173,8 +196,11 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
       d.groups.forEach(g => g.subs.forEach(s => {
         s.items = s.items.filter(it => (it.next.title || '').trim() || (it.next.body || '').trim()).map(it => {
           const pv = JSON.parse(JSON.stringify(it.next));
-          if (/^좌동$/.test((pv.body || '').trim())) pv.body = it.prev.body; // 좌동이면 지난 실적을 그대로
-          return { id: it.id, prev: pv, next: { st: pv.st === '신규' ? '계속' : pv.st, title: pv.title, body: '', coop: '' } };
+          if (!(pv.title || '').trim()) { pv.title = it.prev.title; }
+          pv.body = carryBody(it.prev.body, pv.body);
+          const nx = JSON.parse(JSON.stringify(pv)); nx.coop = '';
+          if (nx.st === '신규') nx.st = '계속';
+          return { id: it.id, prev: pv, next: nx };
         });
       }));
       m.order.push(d.id); m.depts[d.id] = d;
@@ -531,7 +557,7 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
     return h + '</table>';
   }
 
-  G.MTG = { ROMAN, STATUS, uid, ranges, addD, iso, parseD, newMeeting, defaultMeeting, newDept, newGroup, newSub, newItem, coopRow, deptList, rollover, layout, bodyLines, sectionXml, buildHwpx, fileName, parseSectionXml, previewHtml, esc };
+  G.MTG = { ROMAN, STATUS, uid, ranges, addD, iso, parseD, newMeeting, defaultMeeting, carryBody, newDept, newGroup, newSub, newItem, coopRow, deptList, rollover, layout, bodyLines, sectionXml, buildHwpx, fileName, parseSectionXml, previewHtml, esc };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -623,7 +649,7 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
     if (!cur) return;
     const obj = part === 'meta' ? cur.meta : cur.depts[part];
     if (obj) obj.by = cfg.name || obj.by || '';
-    dirty[part] = true; syncIdle(); schedulePreview(); renderChips();
+    dirty[part] = true; syncIdle(); schedulePreview(); renderChipsIfChanged();
     clearTimeout(timers[part]);
     timers[part] = setTimeout(() => flush(part), now ? 0 : 1200);
   }
@@ -674,8 +700,17 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
   /* ---------- 렌더링 ---------- */
-  let pvT;
-  function schedulePreview() { clearTimeout(pvT); pvT = setTimeout(() => { $('#preview').innerHTML = cur ? M.previewHtml(cur) : ''; }, 250); }
+  let pvT, pvOn = LS.get('mtg.pv', true), chipSig = '';
+  function schedulePreview() {
+    clearTimeout(pvT); if (!pvOn) return;
+    pvT = setTimeout(() => { const go = () => { $('#preview').innerHTML = cur ? M.previewHtml(cur) : ''; }; window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1500 }) : go(); }, 900);
+  }
+  function renderChipsIfChanged() {
+    if (!cur) return;
+    const sig = M.deptList(cur).map(d => d.id + deptState(d) + (d.short || d.title) + d.by).join('|');
+    if (sig !== chipSig) renderChips();
+  }
+  function setPv(on) { pvOn = on; LS.set('mtg.pv', on); document.body.classList.toggle('nopv', !on); $('#btnPv').textContent = on ? '미리보기 끄기' : '미리보기 켜기'; if (on) schedulePreview(); }
   function render() {
     const ed = $('#editor');
     if (!cur) {
@@ -716,6 +751,7 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
   function renderChips() {
     const box = $('#chips'); if (!box || !cur) return;
     const ds = M.deptList(cur);
+    chipSig = ds.map(d => d.id + deptState(d) + (d.short || d.title) + d.by).join('|');
     if (!ds.find(d => d.id === sel)) sel = ds[0] ? ds[0].id : '';
     box.innerHTML = ds.map((d, i) => `<span class="chip ${deptState(d)} ${d.id === sel ? 'sel' : ''}" data-id="${d.id}"><i></i>${M.ROMAN[i]}. ${esc(d.short || d.title)}${d.by ? ` <small>${esc(d.by)} ${ago(d.updated)}</small>` : ''}</span>`).join('') + `<button class="add" id="addDept">＋ 부서 추가</button>`;
     box.querySelectorAll('.chip').forEach(c => c.onclick = () => { sel = c.dataset.id; cfg.myDept = sel; LS.set('mtg.cfg', cfg); renderChips(); renderDept(); });
@@ -812,7 +848,7 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
     const def = latest ? M.addD(latest.id, 7) : M.iso(nextMonday());
     const v = await ask(`<h3>새 회차 만들기</h3>
       <div class="fld"><label>회의일</label><input type="date" id="nmDate" value="${def}"></div>
-      ${latest ? `<p class="muted">${latest.id.replace(/-/g, '.')}. 회차의 「금주 추진계획」을 새 회차의 「전주 추진실적」으로 옮기고, 금주 계획은 과제명만 남겨 둡니다. (「신규」는 「계속」으로)</p>` : '<p class="muted">부서 목록만 있는 빈 회차를 만듭니다. 지난 회의자료 hwpx가 있으면 「기존 hwpx 가져오기」가 더 빠릅니다.</p>'}`,
+      ${latest ? `<p class="muted">${latest.id.replace(/-/g, '.')}. 회차의 「금주 추진계획」을 새 회차의 「전주 추진실적」으로 옮깁니다. 「좌동」은 원래 내용으로 풀고, 일시·예산처럼 「항목 : 내용」 줄은 이어받습니다. 금주 계획에도 같은 내용이 복사되니 맨 아래 현황 줄만 고치면 됩니다. (「신규」는 「계속」으로)</p>` : '<p class="muted">부서 목록만 있는 빈 회차를 만듭니다. 지난 회의자료 hwpx가 있으면 「기존 hwpx 가져오기」가 더 빠릅니다.</p>'}`,
       [['취소', null], ['만들기', 'ok', 'primary']]);
     if (v !== 'ok') return;
     const date = document.getElementById('nmDate').value; if (!date) return;
@@ -921,6 +957,7 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
   $('#btnNew').onclick = newMeeting;
   $('#btnImport').onclick = () => $('#fileImport').click();
   $('#btnDrive').hidden = !cfg.url;
+  $('#btnPv').onclick = () => setPv(!pvOn); setPv(pvOn);
   loadList();
   if (cfg.url && !cfg.name) setTimeout(async () => {
     const v = await ask(`<h3>이름을 알려주세요</h3><p class="muted">누가 어느 부서를 고쳤는지 표시하는 데만 씁니다.</p><div class="fld"><label>내 이름</label><input type="text" id="nmMe" placeholder="예: 행정지원실 홍길동"></div>`, [['나중에', null], ['저장', 'ok', 'primary']]);
