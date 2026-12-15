@@ -689,8 +689,15 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
     clearTimeout(timers[part]);
     timers[part] = setTimeout(() => flush(part), now ? 0 : 1200);
   }
+  const inflight = {};
   async function flush(part) {
     if (!cur || !dirty[part]) return;
+    // 같은 부분의 저장이 아직 돌아오지 않았으면 기다렸다가 이어서 저장 (겹치면 내 저장끼리 충돌로 보임)
+    if (inflight[part]) { clearTimeout(timers[part]); timers[part] = setTimeout(() => flush(part), 700); return; }
+    inflight[part] = true;
+    try { await flushNow(part); } finally { delete inflight[part]; }
+  }
+  async function flushNow(part) {
     const id = cur.id, data = JSON.parse(JSON.stringify(part === 'meta' ? cur.meta : part === 'order' ? cur.order : cur.depts[part]));
     const base = part === 'meta' ? cur.meta.rev : part === 'order' ? (cur.orderRev || 0) : (cur.depts[part] || {}).rev;
     delete dirty[part]; saving++; syncIdle();
@@ -699,6 +706,10 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
       if (r.ok) {
         lastErr = '';
         if (cur && cur.id === id) { if (part === 'meta') { cur.meta.rev = r.rev; cur.meta.updated = r.updated; } else if (part === 'order') cur.orderRev = r.rev; else if (cur.depts[part]) { cur.depts[part].rev = r.rev; cur.depts[part].updated = r.updated; } }
+      } else if (r.conflict && r.current && cfg.name && r.current.by === cfg.name) {
+        // 내가 (다른 창에서) 저장한 것과 겹침 → 묻지 않고 내 최신 내용으로 저장
+        const r2 = await store().save(id, part, data, 0, true);
+        if (r2.ok && cur && cur.id === id) { const o = part === 'meta' ? cur.meta : cur.depts[part]; if (o) { o.rev = r2.rev; o.updated = r2.updated; } }
       } else if (r.conflict) {
         const who = (r.current && r.current.by) ? r.current.by + '님' : '다른 분';
         const v = await ask(`<h3>다른 분이 먼저 고쳤습니다</h3><p><b>${esc(who)}</b>이 같은 ${part === 'meta' ? '업무협조 표' : '부서'} 내용을 방금 저장했습니다. 어떻게 할까요?</p>`, [['그분 내용 불러오기', 'theirs'], ['내 내용으로 덮어쓰기', 'mine', 'primary']]);
