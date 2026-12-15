@@ -54,8 +54,9 @@ main{display:grid;grid-template-columns:minmax(560px,1fr) minmax(0,1fr);gap:16px
 .side h4{margin:0 0 4px;font-size:12px;color:var(--muted);font-weight:600;display:flex;gap:6px;align-items:center}
 .side .t{display:grid;grid-template-columns:76px 1fr;gap:4px;margin-bottom:4px}
 .side select{padding:5px 4px;font-size:12.5px}
-.side .co{margin-top:4px}
-.side .co input{font-size:12px;color:#b42318}
+.item-h input{flex:1;font-weight:600}
+.com{margin:2px 0 8px}.com h4{margin:0 0 4px;font-size:12px;color:var(--muted);font-weight:600}.com textarea{background:#f7faf7}
+.side h4 select{padding:2px 4px;font-size:12px;margin-left:4px}
 .add{border:1px dashed var(--line);background:transparent;color:var(--accent);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:12.5px}
 .add:hover{border-color:var(--accent)}
 .hint{background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:8px 10px;font-size:12.5px;margin-bottom:10px;line-height:1.5}
@@ -65,7 +66,6 @@ body.nopv main{grid-template-columns:1fr}body.nopv main>section:last-child{displ
 .pv-title{text-align:center;font-size:20px;font-weight:700;margin-bottom:8px}.pv-title small{font-size:15px;font-weight:400}
 table.pv{width:100%;border-collapse:collapse;margin-bottom:10px;font-size:12px}
 table.t2{table-layout:fixed}
-table.t2 tr{content-visibility:auto;contain-intrinsic-size:auto 80px}
 table.pv th{background:#d8ffd8;border:1.5px solid #000;padding:3px;font-size:13px}
 table.pv th.big{font-size:15px}
 table.t1 td{border:1.5px solid #000;text-align:center;font-weight:700;padding:2px}
@@ -139,7 +139,7 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
 
   /* ---------- 모델 ---------- */
   const side = () => ({ st: '계속', title: '', body: '', coop: '' });
-  const newItem = () => ({ id: uid(), prev: side(), next: side() });
+  const newItem = () => ({ id: uid(), common: '', prev: side(), next: side() });
   const newSub = () => ({ id: uid(), title: '', items: [newItem()] });
   const newGroup = () => ({ id: uid(), unit: '', title: '', staff: '', subs: [newSub()] });
   const newDept = (title = '', short = '', budget = '') => ({ id: uid(), title, short, budget, groups: [newGroup()], done: false, doneAt: 0, rev: 0, updated: 0, by: '' });
@@ -169,7 +169,7 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
   /* 지난 회차 → 새 회차
      새 회차 전주 실적 = 지난 회차 금주 계획 (+ 좌동 풀기 + 일시·예산 같은 공통 줄 이어받기)
      새 회차 금주 계획 = 새 전주 실적 그대로 복사 (맨 아래 현황 줄만 고치면 되도록) */
-  const labelOf = line => { const m = String(line).replace(/^[\s\-–.·ㆍ]*/, '').match(/^([^:：]{1,14}?)\s*[:：]/); return m ? m[1].replace(/\s+/g, '') : ''; };
+  const labelOf = line => { const m = String(line).replace(/^[\s\-–.·ㆍ]*/, '').match(/^([^:：]{1,20}?)\s*[:：]/); return m ? m[1].replace(/\s+/g, '') : ''; };
   const STATUSY = /추진|진행|현황|결과|계획|실적|상황|비고/;
   function carryBody(prevBody, nextBody) {
     const pl = String(prevBody || '').replace(/\r/g, '').split('\n');
@@ -187,7 +187,41 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
     const out = carry.concat(nl).join('\n').replace(/^\n+|\n+$/g, '');
     return out;
   }
+  // 공통 내용(일시·예산 등 「항목 : 내용」 줄과 딸린 · 줄)을 본문에서 떼어 낸다
+  function splitCommon(body) {
+    const ls = String(body || '').replace(/\r/g, '').split('\n'), com = [], rest = [];
+    let into = rest;
+    for (let i = 0; i < ls.length; i++) {
+      if (/^\s*[·ㆍ•∙]/.test(ls[i]) || /^\s{2,}\S/.test(ls[i])) { into.push(ls[i]); continue; } // 딸린 줄은 윗줄을 따라감
+      const lb = labelOf(ls[i]);
+      into = (lb && !STATUSY.test(lb)) ? com : rest;
+      into.push(ls[i]);
+    }
+    const t = a => a.join('\n').replace(/^\n+|\n+$/g, '');
+    return { com: t(com), rest: t(rest) };
+  }
+  // 예전 구조(공통 칸 없음) → 공통 / 추진실적 / 추진계획
+  function migrateItem(it) {
+    if (it.common !== undefined) return it;
+    let pb = it.prev.body || '', nb = it.next.body || '';
+    if (/^[\s\-.]*좌동\s*$/.test(nb)) nb = pb;
+    else if (nb.split('\n').some(l => /^[\s\-.]*좌동\s*$/.test(l))) nb = nb.split('\n').flatMap(l => /^[\s\-.]*좌동\s*$/.test(l) ? pb.split('\n') : [l]).join('\n');
+    const a = splitCommon(pb), b = splitCommon(nb);
+    const have = new Set(a.com.split('\n').map(labelOf).filter(Boolean));
+    const extra = b.com.split('\n').filter((l, i, arr) => l && (!labelOf(l) ? false : !have.has(labelOf(l))));
+    it.common = [a.com, extra.join('\n')].filter(Boolean).join('\n');
+    it.prev.body = a.rest; it.next.body = b.rest;
+    if (!(it.next.title || '').trim()) it.next.title = it.prev.title;
+    if (!(it.prev.title || '').trim() && it.prev.body) it.prev.title = it.next.title;
+    delete it.prev.coop; delete it.next.coop;
+    return it;
+  }
+  function migrate(m) {
+    Object.values(m.depts || {}).forEach(d => (d.groups || []).forEach(g => (g.subs || []).forEach(s => (s.items || []).forEach(migrateItem))));
+    return m;
+  }
   function rollover(old, date) {
+    migrate(old);
     const m = newMeeting(date);
     m.meta.coop = JSON.parse(JSON.stringify(old.meta.coop || []));
     deptList(old).forEach(od => {
@@ -195,12 +229,12 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
       d.id = od.id; d.done = false; d.doneAt = 0; d.rev = 0; d.updated = 0; d.by = '';
       d.groups.forEach(g => g.subs.forEach(s => {
         s.items = s.items.filter(it => (it.next.title || '').trim() || (it.next.body || '').trim()).map(it => {
-          const pv = JSON.parse(JSON.stringify(it.next));
-          if (!(pv.title || '').trim()) { pv.title = it.prev.title; }
-          pv.body = carryBody(it.prev.body, pv.body);
-          const nx = JSON.parse(JSON.stringify(pv)); nx.coop = '';
-          if (nx.st === '신규') nx.st = '계속';
-          return { id: it.id, prev: pv, next: nx };
+          let plan = it.next.body || '';
+          if (/^[\s\-.]*좌동\s*$/.test(plan)) plan = it.prev.body || '';
+          const title = (it.next.title || '').trim() || it.prev.title;
+          return { id: it.id, common: it.common || '',
+            prev: { st: it.next.st, title, body: plan },
+            next: { st: it.next.st === '신규' ? '계속' : it.next.st, title, body: '' } };
         });
       }));
       m.order.push(d.id); m.depts[d.id] = d;
@@ -242,7 +276,9 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
     });
   }
 
-  const isEmptyItem = it => !['prev', 'next'].some(k => ((it[k].title || '') + (it[k].body || '') + (it[k].coop || '')).trim());
+  const isEmptyItem = it => !(it.common || '').trim() && !['prev', 'next'].some(k => ((it[k].title || '') + (it[k].body || '')).trim());
+  // 한쪽 칸에 들어갈 내용 = 공통 내용 + 추진실적(또는 추진계획)
+  const sideView = (it, k) => { const sd = it[k], b = [it.common, sd.body].filter(x => (x || '').trim()).join('\n'); return { st: sd.st, title: sd.title || (k === 'prev' ? '' : it.prev.title), body: b, has: ((sd.title || '') + (sd.body || '')).trim() !== '' }; };
   // 본문 한 줄 → {k:'b'|'s'|'c'|'e', x}
   function bodyLines(body) {
     const out = [];
@@ -309,7 +345,7 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
   };
   function sideParas(num, sd) {
     const ps = [];
-    const has = (sd.title || '').trim() || (sd.body || '').trim();
+    const has = sd.has;
     if (!has) return [P(40, [[36, '']])];
     ps.push(P(38, [[36, itemHead(num, sd)]]));
     bodyLines(sd.body).forEach(l => ps.push(P(l.k === 's' ? 43 : 40, [[36, fmtBody(l)]])));
@@ -327,7 +363,7 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
         const n = dr.length, bf = n === 1 ? 6 : i === 0 ? 13 : i === n - 1 ? 15 : 14;
         let l, lc, rt, rc;
         if (row.kind === 'head') { l = rt = row.lines.map(headPara); lc = rc = [P(32, [[32, '']])]; }
-        else { l = sideParas(row.num, row.item.prev); rt = sideParas(row.num, row.item.next); lc = coopParas(row.item.prev.coop); rc = coopParas(row.item.next.coop); }
+        else { l = sideParas(row.num, sideView(row.item, 'prev')); rt = sideParas(row.num, sideView(row.item, 'next')); lc = rc = [P(44, [[32, '']])]; }
         rows.push(`<hp:tr>${TC(0, r, 1, 1, W2[0], 1482, bf, l, 'TOP')}${TC(1, r, 1, 1, W2[1], 1482, bf, lc, 'TOP')}${TC(2, r, 1, 1, W2[2], 1482, bf, rt, 'TOP')}${TC(3, r, 1, 1, W2[3], 1482, bf, rc, 'TOP')}</hp:tr>`);
         r++;
       });
@@ -350,7 +386,7 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
     const rg = ranges(m.date), out = [`충남앵커사업단 보직자 연석회의 자료(${rg.title})`];
     layout(m).forEach(({ rows }) => rows.forEach(row => {
       if (row.kind === 'head') row.lines.forEach(l => out.push(l.x));
-      else { out.push(itemHead(row.num, row.item.next)); }
+      else { out.push(itemHead(row.num, sideView(row.item, 'next'))); }
     }));
     return out.join('\r\n').slice(0, 2000);
   }
@@ -516,7 +552,7 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
           if (!S2.title && ss.title) S2.title = ss.title;
           ss.items.forEach(ii => {
             let I2 = imap.get(ii.key);
-            if (!I2) { I2 = newItem(); I2.prev = { st: '', title: '', body: '', coop: '' }; I2.next = { st: '', title: '', body: '', coop: '' }; imap.set(ii.key, I2); S2.items.push(I2); }
+            if (!I2) { I2 = newItem(); delete I2.common; I2.prev = { st: '', title: '', body: '', coop: '' }; I2.next = { st: '', title: '', body: '', coop: '' }; imap.set(ii.key, I2); S2.items.push(I2); }
             I2[sideKey] = { st: ii.st, title: ii.title, body: ii.body, coop: ii.coop };
           });
         });
@@ -527,7 +563,7 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
       if (!d.groups.length) d.groups.push(newGroup());
       m.order.push(d.id); m.depts[d.id] = d;
     }
-    return m;
+    return migrate(m);
   }
   function shortOf(a) {
     const t = a.title || '';
@@ -548,16 +584,16 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
     const list = m.meta.coop || [];
     for (let i = 0; i < list.length;) { let j = i; while (j + 1 < list.length && list[j + 1].dept === list[i].dept) j++; for (let k = i; k <= j; k++) { const x = list[k]; h += `<tr>${k === i ? `<td rowspan="${j - i + 1}">${e(x.dept)}</td>` : ''}<td>${e(x.field)}</td><td>${e(x.due)}</td><td>${e(x.target)}</td><td>${e(x.count)}</td><td>${e(x.replied)}</td><td>${e(x.unreplied)}</td><td class="blue">${e(x.note)}</td></tr>`; } i = j + 1; }
     h += `</table><table class="pv t2"><colgroup><col style="width:41.6%"><col style="width:8.8%"><col style="width:40.8%"><col style="width:8.8%"></colgroup><tr><th class="big">전주 추진실적(${e(rg.prev)})</th><th>협조부서</th><th class="big">금주 추진계획(${e(rg.next)})</th><th>협조부서</th></tr>`;
-    const side = (num, sd) => ((sd.title || '').trim() || (sd.body || '').trim()) ? pre(itemHead(num, sd)).replace('class="pl"', 'class="pl ih"') + bodyLines(sd.body).map(l => pre(fmtBody(l)).replace('class="pl"', `class="pl ${l.k === 's' ? 'ls' : 'lb'}"`)).join('') : '';
+    const side = (num, sd) => sd.has ? pre(itemHead(num, sd)).replace('class="pl"', 'class="pl ih"') + bodyLines(sd.body).map(l => pre(fmtBody(l)).replace('class="pl"', `class="pl ${l.k === 's' ? 'ls' : 'lb'}"`)).join('') : '';
     layout(m).forEach(({ rows }) => rows.forEach((row, i) => {
       const n = rows.length, cls = n === 1 ? 'one' : i === 0 ? 'first' : i === n - 1 ? 'last' : 'mid';
       if (row.kind === 'head') { const c = row.lines.map(l => `<div class="pl h-${l.k}">${e(l.x).replace(/ /g, '&nbsp;') || '&nbsp;'}</div>`).join(''); h += `<tr class="${cls}"><td>${c}</td><td></td><td>${c}</td><td></td></tr>`; }
-      else h += `<tr class="${cls}"><td>${side(row.num, row.item.prev)}</td><td class="coop">${e(row.item.prev.coop)}</td><td>${side(row.num, row.item.next)}</td><td class="coop">${e(row.item.next.coop)}</td></tr>`;
+      else h += `<tr class="${cls}"><td>${side(row.num, sideView(row.item, 'prev'))}</td><td></td><td>${side(row.num, sideView(row.item, 'next'))}</td><td></td></tr>`;
     }));
     return h + '</table>';
   }
 
-  G.MTG = { ROMAN, STATUS, uid, ranges, addD, iso, parseD, newMeeting, defaultMeeting, carryBody, newDept, newGroup, newSub, newItem, coopRow, deptList, rollover, layout, bodyLines, sectionXml, buildHwpx, fileName, parseSectionXml, previewHtml, esc };
+  G.MTG = { ROMAN, STATUS, uid, ranges, addD, iso, parseD, newMeeting, defaultMeeting, carryBody, migrate, newDept, newGroup, newSub, newItem, coopRow, deptList, rollover, layout, bodyLines, sectionXml, buildHwpx, fileName, parseSectionXml, previewHtml, esc };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -640,7 +676,7 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
     syncIdle();
   }
   async function openMeeting(id) {
-    try { cur = await store().get(id); lastErr = ''; } catch (e) { lastErr = e.message; }
+    try { cur = await store().get(id); if (cur) M.migrate(cur); lastErr = ''; } catch (e) { lastErr = e.message; }
     dirty = {}; render(); syncIdle();
   }
 
@@ -687,7 +723,7 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
         if (dirty[id]) return;
         if (!a || (b.rev || 0) > (a.rev || 0)) {
           if (focusDept && focusDept.dataset.dept === id) return;
-          cur.depts[id] = b; changed = true; if (id === sel) selChanged = true;
+          M.migrate({ depts: { x: b } }); cur.depts[id] = b; changed = true; if (id === sel) selChanged = true;
         }
       });
       if (!dirty.order && JSON.stringify(m.order) !== JSON.stringify(cur.order)) { cur.order = m.order; cur.orderRev = m.orderRev; changed = true; }
@@ -775,13 +811,12 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
           <div class="sub-h"><span class="no">${gn}.${si + 1}</span><input type="text" data-k="s.title" placeholder="중분류 (예: 사업비 정산 및 현장점검)" value="${esc(s.title)}">
             <span class="row"><button class="btn sm" data-a="sup">↑</button><button class="btn sm" data-a="sdn">↓</button><button class="btn sm danger" data-a="sdel" title="중분류 삭제">×</button></span></div>
           ${s.items.map((it, ii) => `<div class="item" data-i="${ii}">
-            <div class="item-h"><span class="no">${gn}.${si + 1}.${ii + 1}</span><span class="grow"></span>
-              <button class="btn sm" data-a="copy" title="전주 실적의 제목·내용을 금주 계획으로 복사">실적 → 계획 복사</button>
+            <div class="item-h"><span class="no">${gn}.${si + 1}.${ii + 1}</span><input type="text" data-k="i.title" placeholder="과제명" value="${esc(it.next.title || it.prev.title)}">
               <button class="btn sm" data-a="iup">↑</button><button class="btn sm" data-a="idn">↓</button><button class="btn sm danger" data-a="idel" title="세부 과제 삭제">×</button></div>
-            <div class="sides">${['prev', 'next'].map(k => `<div class="side"><h4>${k === 'prev' ? '전주 추진실적' : '금주 추진계획'}${k === 'next' ? '<button class="btn sm" data-a="same" title="내용을 「좌동」으로">좌동</button>' : ''}</h4>
-              <div class="t"><select data-k="${k}.st">${ST_OPTS(it[k].st)}</select><input type="text" data-k="${k}.title" placeholder="과제명" value="${esc(it[k].title)}"></div>
-              <textarea data-k="${k}.body" rows="${Math.min(10, Math.max(3, (it[k].body || '').split('\n').length + 1))}" placeholder="한 줄에 하나씩 (자동으로 「-.」 붙음)&#10;일    시 : 2026.12.15.(화)&#10;· 세부내용은 「·」로 시작">${esc(it[k].body)}</textarea>
-              <div class="co"><input type="text" data-k="${k}.coop" placeholder="협조부서 (있을 때만)" value="${esc(it[k].coop)}"></div></div>`).join('')}</div>
+            <div class="com"><h4>공통 내용 <span class="muted">매주 그대로 이어지는 줄 (일시·예산·장소 등) · 양쪽 칸 맨 위에 똑같이 들어감</span></h4>
+              <textarea data-k="i.common" rows="${Math.min(8, Math.max(2, (it.common || '').split('\n').length + 1))}" placeholder="일    시 : 2026.11.~12.&#10;예    산 : 금3,300,000원">${esc(it.common)}</textarea></div>
+            <div class="sides">${['prev', 'next'].map(k => `<div class="side"><h4>${k === 'prev' ? '전주 추진실적' : '금주 추진계획'}<select data-k="${k}.st">${ST_OPTS(it[k].st)}</select>${k === 'next' ? '<span class="grow"></span><button class="btn sm" data-a="copy" title="추진실적 내용을 추진계획으로 복사">실적 복사</button><button class="btn sm" data-a="same" title="추진계획을 「좌동」으로">좌동</button>' : ''}</h4>
+              <textarea data-k="${k}.body" rows="${Math.min(10, Math.max(3, (it[k].body || '').split('\n').length + 1))}" placeholder="${k === 'prev' ? '지난주에 한 일 (한 줄에 하나씩, 「-.」 자동)' : '이번 주에 할 일 (한 줄에 하나씩, 「-.」 자동)'}">${esc(it[k].body)}</textarea></div>`).join('')}</div>
           </div>`).join('')}
           <button class="add" data-a="iadd">＋ 세부 과제 (${gn}.${si + 1}.${s.items.length + 1})</button>
         </div>`).join('')}
@@ -794,7 +829,7 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
       <div class="fld"><label>부서 제목</label><input type="text" data-k="d.title" value="${esc(d.title)}" placeholder="예: SRL레저관광센터 업무"></div>
       <div class="fld"><label>예산 줄</label><input type="text" data-k="d.budget" value="${esc(d.budget)}" placeholder="예: 서천군 지역현안 해결, 352백만원"></div>
       <div class="fld"><label>약칭 (파일명)</label><input type="text" data-k="d.short" value="${esc(d.short)}" placeholder="예: SRL"></div>
-      <div class="row muted" style="margin:4px 0 2px">본문: 한 줄 = 「-.」 항목, 「·」로 시작 = 세부 항목, 띄어쓰기 두 칸으로 시작 = 윗줄 이어쓰기
+      <div class="row muted" style="margin:4px 0 2px">한 줄 = 「-.」 항목, 「·」로 시작 = 세부 항목, 띄어쓰기 두 칸으로 시작 = 윗줄 이어쓰기
         <span class="grow"></span><button class="btn sm" data-a="dup">부서 위로</button><button class="btn sm" data-a="ddn">부서 아래로</button><button class="btn sm danger" data-a="ddel">부서 삭제</button></div>
       ${gh}
       <button class="add" data-a="gadd">＋ 대분류 추가</button>
@@ -811,8 +846,8 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
       const ev = el.tagName === 'SELECT' ? 'change' : 'input';
       el.addEventListener(ev, () => {
         const [o, f] = el.dataset.k.split('.'), L = loc(el);
-        const target = o === 'd' ? d : o === 'g' ? L.G : o === 's' ? L.S : L.I[o];
-        target[f] = el.value;
+        if (o === 'i') { if (f === 'title') { L.I.prev.title = el.value; L.I.next.title = el.value; } else L.I[f] = el.value; }
+        else { const target = o === 'd' ? d : o === 'g' ? L.G : o === 's' ? L.S : L.I[o]; target[f] = el.value; }
         touch(d.id);
         if (o === 'd' && f !== 'budget') renderChips();
         if (o === 'g' && f === 'unit') { clearTimeout(el._t); el._t = setTimeout(renderDept, 800); }
@@ -832,8 +867,8 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
         case 'gdel': if (!await ask('<h3>대분류 삭제</h3><p>이 대분류와 그 안의 내용을 모두 지울까요?</p>', [['취소', false], ['삭제', true, 'danger']])) return; d.groups.splice(L.gi, 1); break;
         case 'sdel': if (!await ask('<h3>중분류 삭제</h3><p>이 중분류와 그 안의 세부 과제를 지울까요?</p>', [['취소', false], ['삭제', true, 'danger']])) return; L.G.subs.splice(L.si, 1); break;
         case 'idel': if (!await ask('<h3>세부 과제 삭제</h3><p>이 세부 과제(전주·금주 모두)를 지울까요?</p>', [['취소', false], ['삭제', true, 'danger']])) return; L.S.items.splice(L.ii, 1); break;
-        case 'copy': L.I.next = Object.assign({}, L.I.prev, { coop: L.I.next.coop }); break;
-        case 'same': L.I.next.body = '좌동'; if (!L.I.next.title) { L.I.next.title = L.I.prev.title; L.I.next.st = L.I.prev.st; } break;
+        case 'copy': L.I.next.body = L.I.prev.body; break;
+        case 'same': L.I.next.body = '좌동'; break;
         case 'dup': case 'ddn': { const i = cur.order.indexOf(d.id); let j = i; const step = a === 'dup' ? -1 : 1; do { j += step; } while (j >= 0 && j < cur.order.length && (!cur.depts[cur.order[j]] || cur.depts[cur.order[j]].deleted)); if (j < 0 || j >= cur.order.length) return; [cur.order[i], cur.order[j]] = [cur.order[j], cur.order[i]]; touch('order'); renderChips(); renderDept(); return; }
         case 'ddel': if (!await ask(`<h3>부서 삭제</h3><p>「${esc(d.title)}」 부서를 이 회차에서 지울까요?</p>`, [['취소', false], ['삭제', true, 'danger']])) return; d.deleted = true; touch(d.id, true); sel = ''; renderChips(); renderDept(); return;
       }
@@ -848,7 +883,7 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
     const def = latest ? M.addD(latest.id, 7) : M.iso(nextMonday());
     const v = await ask(`<h3>새 회차 만들기</h3>
       <div class="fld"><label>회의일</label><input type="date" id="nmDate" value="${def}"></div>
-      ${latest ? `<p class="muted">${latest.id.replace(/-/g, '.')}. 회차의 「금주 추진계획」을 새 회차의 「전주 추진실적」으로 옮깁니다. 「좌동」은 원래 내용으로 풀고, 일시·예산처럼 「항목 : 내용」 줄은 이어받습니다. 금주 계획에도 같은 내용이 복사되니 맨 아래 현황 줄만 고치면 됩니다. (「신규」는 「계속」으로)</p>` : '<p class="muted">부서 목록만 있는 빈 회차를 만듭니다. 지난 회의자료 hwpx가 있으면 「기존 hwpx 가져오기」가 더 빠릅니다.</p>'}`,
+      ${latest ? `<p class="muted">${latest.id.replace(/-/g, '.')}. 회차의 「추진계획」이 새 회차의 「추진실적」으로 옮겨지고, 「공통 내용」은 그대로 이어집니다. 새 「추진계획」 칸은 비워 둡니다. (「신규」는 「계속」으로)</p>` : '<p class="muted">부서 목록만 있는 빈 회차를 만듭니다. 지난 회의자료 hwpx가 있으면 「기존 hwpx 가져오기」가 더 빠릅니다.</p>'}`,
       [['취소', null], ['만들기', 'ok', 'primary']]);
     if (v !== 'ok') return;
     const date = document.getElementById('nmDate').value; if (!date) return;
