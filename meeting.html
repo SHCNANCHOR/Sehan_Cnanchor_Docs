@@ -204,13 +204,14 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
   function migrateItem(it) {
     if (it.common !== undefined) return it;
     let pb = it.prev.body || '', nb = it.next.body || '';
-    if (/^[\s\-.]*좌동\s*$/.test(nb)) nb = pb;
-    else if (nb.split('\n').some(l => /^[\s\-.]*좌동\s*$/.test(l))) nb = nb.split('\n').flatMap(l => /^[\s\-.]*좌동\s*$/.test(l) ? pb.split('\n') : [l]).join('\n');
+    const sameAll = /^[\s\-.]*좌동\s*$/.test(nb);
+    if (sameAll) nb = '';
+
     const a = splitCommon(pb), b = splitCommon(nb);
     const have = new Set(a.com.split('\n').map(labelOf).filter(Boolean));
     const extra = b.com.split('\n').filter((l, i, arr) => l && (!labelOf(l) ? false : !have.has(labelOf(l))));
     it.common = [a.com, extra.join('\n')].filter(Boolean).join('\n');
-    it.prev.body = a.rest; it.next.body = b.rest;
+    it.prev.body = a.rest; it.next.body = sameAll ? '좌동' : b.rest;
     if (!(it.next.title || '').trim()) it.next.title = it.prev.title;
     if (!(it.prev.title || '').trim() && it.prev.body) it.prev.title = it.next.title;
     delete it.prev.coop; delete it.next.coop;
@@ -230,7 +231,7 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
       d.groups.forEach(g => g.subs.forEach(s => {
         s.items = s.items.filter(it => (it.next.title || '').trim() || (it.next.body || '').trim()).map(it => {
           let plan = it.next.body || '';
-          if (/^[\s\-.]*좌동\s*$/.test(plan)) plan = it.prev.body || '';
+          plan = plan.split('\n').flatMap(l => /^[\s\-.]*좌동\s*$/.test(l) ? String(it.prev.body || '').split('\n') : [l]).join('\n').replace(/^\n+|\n+$/g, '');
           const title = (it.next.title || '').trim() || it.prev.title;
           return { id: it.id, common: it.common || '',
             prev: { st: it.next.st, title, body: plan },
@@ -278,7 +279,7 @@ ol.steps{padding-left:20px;line-height:1.7;margin:6px 0}
 
   const isEmptyItem = it => !(it.common || '').trim() && !['prev', 'next'].some(k => ((it[k].title || '') + (it[k].body || '')).trim());
   // 한쪽 칸에 들어갈 내용 = 공통 내용 + 추진실적(또는 추진계획)
-  const sideView = (it, k) => { const sd = it[k], b = [it.common, sd.body].filter(x => (x || '').trim()).join('\n'); return { st: sd.st, title: sd.title || (k === 'prev' ? '' : it.prev.title), body: b, has: ((sd.title || '') + (sd.body || '')).trim() !== '' }; };
+  const sideView = (it, k) => { const sd = it[k], same = String(sd.body || '').split('\n').some(l => /^[\s\-.]*좌동\s*$/.test(l)), b = same ? sd.body : [it.common, sd.body].filter(x => (x || '').trim()).join('\n'); return { st: sd.st, title: sd.title || (k === 'prev' ? '' : it.prev.title), body: b, has: ((sd.title || '') + (sd.body || '')).trim() !== '' }; };
   // 본문 한 줄 → {k:'b'|'s'|'c'|'e', x}
   function bodyLines(body) {
     const out = [];
@@ -689,8 +690,15 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
     clearTimeout(timers[part]);
     timers[part] = setTimeout(() => flush(part), now ? 0 : 1200);
   }
+  const inflight = {};
   async function flush(part) {
     if (!cur || !dirty[part]) return;
+    // 같은 부분의 저장이 아직 돌아오지 않았으면 기다렸다가 이어서 저장 (겹치면 내 저장끼리 충돌로 보임)
+    if (inflight[part]) { clearTimeout(timers[part]); timers[part] = setTimeout(() => flush(part), 700); return; }
+    inflight[part] = true;
+    try { await flushNow(part); } finally { delete inflight[part]; }
+  }
+  async function flushNow(part) {
     const id = cur.id, data = JSON.parse(JSON.stringify(part === 'meta' ? cur.meta : part === 'order' ? cur.order : cur.depts[part]));
     const base = part === 'meta' ? cur.meta.rev : part === 'order' ? (cur.orderRev || 0) : (cur.depts[part] || {}).rev;
     delete dirty[part]; saving++; syncIdle();
@@ -699,6 +707,10 @@ const HEADER_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" 
       if (r.ok) {
         lastErr = '';
         if (cur && cur.id === id) { if (part === 'meta') { cur.meta.rev = r.rev; cur.meta.updated = r.updated; } else if (part === 'order') cur.orderRev = r.rev; else if (cur.depts[part]) { cur.depts[part].rev = r.rev; cur.depts[part].updated = r.updated; } }
+      } else if (r.conflict && r.current && cfg.name && r.current.by === cfg.name) {
+        // 내가 (다른 창에서) 저장한 것과 겹침 → 묻지 않고 내 최신 내용으로 저장
+        const r2 = await store().save(id, part, data, 0, true);
+        if (r2.ok && cur && cur.id === id) { const o = part === 'meta' ? cur.meta : cur.depts[part]; if (o) { o.rev = r2.rev; o.updated = r2.updated; } }
       } else if (r.conflict) {
         const who = (r.current && r.current.by) ? r.current.by + '님' : '다른 분';
         const v = await ask(`<h3>다른 분이 먼저 고쳤습니다</h3><p><b>${esc(who)}</b>이 같은 ${part === 'meta' ? '업무협조 표' : '부서'} 내용을 방금 저장했습니다. 어떻게 할까요?</p>`, [['그분 내용 불러오기', 'theirs'], ['내 내용으로 덮어쓰기', 'mine', 'primary']]);
