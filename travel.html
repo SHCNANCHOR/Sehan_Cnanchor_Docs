@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>출장 여비정산 신청서</title>
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--ink:#1d2330;--muted:#5d6676;--line:#dfe3ea;--accent:#1f5fa8;--accent-weak:#e8f0fa;--ok:#1d7a46;--danger:#b42318;--warn-bg:#fff6e0;--warn-ink:#7a5200}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Pretendard','맑은 고딕','Malgun Gothic','Apple SD Gothic Neo',system-ui,sans-serif;font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+header.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+header.top h1{font-size:16px;margin:0 10px 0 0;white-space:nowrap}
+.grow{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel);padding:7px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-block}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.sm{padding:3px 8px;font-size:12.5px}
+.btn.danger{color:var(--danger)}
+input[type=text],input[type=date],input[type=number],select,textarea{border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--panel);width:100%;min-width:0}
+main{display:grid;grid-template-columns:minmax(520px,1fr) minmax(0,1fr);gap:16px;padding:16px;align-items:start}
+@media (max-width:1200px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:14px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.muted{color:var(--muted);font-size:12.5px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fld{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;align-items:center;margin-bottom:7px}
+.fld>label{font-size:12.5px;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.hint{background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:8px 10px;font-size:12.5px;margin:8px 0;line-height:1.55}
+.ok-box{background:#e7f6ee;color:var(--ok);border-radius:8px;padding:8px 10px;font-size:12.5px;margin:8px 0}
+.calc{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;font-size:13px;align-items:center}
+.calc b{text-align:right}
+.calc .tot{font-size:15px;border-top:1px solid var(--line);padding-top:6px}
+table.list{width:100%;border-collapse:collapse;font-size:13px}
+table.list th{font-weight:600;color:var(--muted);text-align:left;padding:4px;border-bottom:1px solid var(--line)}
+table.list td{padding:5px 4px;border-bottom:1px solid #eef0f4}
+table.list tr.sel td{background:var(--accent-weak)}
+table.list tr{cursor:pointer}
+table.fares{width:100%;border-collapse:collapse;font-size:12.5px}
+table.fares th{font-weight:600;color:var(--muted);text-align:left;padding:2px 3px}
+table.fares td{padding:2px}
+table.fares input,table.fares select{padding:4px 5px;font-size:12.5px}
+.add{border:1px dashed var(--line);background:transparent;color:var(--accent);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:12.5px}
+.add:hover{border-color:var(--accent)}
+.rcpts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.rc{border:1px solid var(--line);border-radius:9px;padding:6px;background:#fafbfc}
+.rc .ph{height:120px;display:flex;align-items:center;justify-content:center;background:#eef0f4;border-radius:6px;overflow:hidden;margin-bottom:5px;font-size:12px;color:var(--muted)}
+.rc .ph img{max-width:100%;max-height:100%}
+.rc input{margin-bottom:4px;padding:4px 6px;font-size:12.5px}
+.pvwrap{position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto;background:#e9ebef;border-radius:12px;padding:14px}
+.sheet{background:#fff;color:#000;padding:18px 20px;margin:0 auto 14px;max-width:900px;font-family:'함초롬바탕','HCR Batang','바탕',Batang,serif}
+table.xf{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
+table.xf td{border:1px solid #000;height:24px;text-align:center;vertical-align:middle;padding:1px 2px;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3}
+table.xf td.h{background:#f2f2f2}
+table.xf td.b{font-weight:700}
+table.xf td.title{border:0;font-size:18px;font-weight:700;height:34px}
+table.xf td.v{font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:12px}
+table.xf tr.thick td{border-top:2px double #000}
+table.xf td.r{text-align:right;padding-right:14px}
+.rsheet{max-width:600px}
+.rsheet .img{height:520px;display:flex;align-items:center;justify-content:center;background:#fff}
+.rsheet .img img{max-width:96%;max-height:96%}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal-bg.on{display:flex}
+.modal{background:var(--panel);border-radius:14px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:20px}
+.modal h3{margin:0 0 10px;font-size:16px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d2330;color:#fff;padding:9px 16px;border-radius:9px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
+.toast.on{opacity:1}
+@media print{
+  header.top,main>section:first-child,.noprint{display:none!important}
+  main{display:block;padding:0}
+  .pvwrap{position:static;max-height:none;overflow:visible;background:none;padding:0}
+  .sheet{margin:0;page-break-after:always;padding:0}
+  @page{size:A4 landscape;margin:12mm}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>출장 여비정산</h1>
+  <a class="btn" href="index.html" title="세한대 문서 작성기로 돌아가기">← 문서 작성기</a>
+  <button class="btn primary" id="btnNew">+ 새 출장</button>
+  <span class="grow"></span>
+  <button class="btn" id="btnSettings">내 정보 · 여비 기준</button>
+  <button class="btn" id="btnExport" title="출장 기록을 파일 하나로 저장 (영수증 사진 제외)">백업 저장</button>
+  <button class="btn" id="btnImport">백업 불러오기</button>
+  <input type="file" id="importFile" accept=".json" hidden>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <h2>출장 목록 <span class="grow"></span><button class="btn sm" id="btnMulti" title="체크한 출장을 시트별로 묶어 엑셀 파일 하나로">체크한 출장 한 파일로 받기</button></h2>
+      <div id="list"></div>
+    </div>
+    <div id="editor"></div>
+  </section>
+  <section>
+    <div class="pvwrap">
+      <div class="row noprint" style="margin-bottom:10px">
+        <b style="font-size:13px">미리보기</b><span class="grow"></span>
+        <button class="btn" id="btnPrint">인쇄 · PDF</button>
+        <button class="btn primary" id="btnXlsx">엑셀(xlsx) 내려받기</button>
+      </div>
+      <div id="pv"></div>
+    </div>
+  </section>
+</main>
+<div class="modal-bg" id="modal"><div class="modal" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="imgFile" accept="image/*" multiple hidden>
+<script>globalThis.XLSX_TPL = {"styles": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x14ac x16r2 xr\" xmlns:x14ac=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac\" xmlns:x16r2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/02/main\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><numFmts count=\"1\"><numFmt numFmtId=\"41\" formatCode=\"_-* #,##0_-;\\-* #,##0_-;_-* &quot;-&quot;_-;_-@_-\"/><\/numFmts><fonts count=\"9\" x14ac:knownFonts=\"1\"><font><sz val=\"11\"/><color theme=\"1\"/><name val=\"맑은 고딕\"/><family val=\"2\"/><charset val=\"129\"/><scheme val=\"minor\"/><\/font><font><sz val=\"11\"/><color theme=\"1\"/><name val=\"맑은 고딕\"/><family val=\"2\"/><charset val=\"129\"/><scheme val=\"minor\"/><\/font><font><sz val=\"10\"/><color rgb=\"FF000000\"/><name val=\"맑은 고딕\"/><family val=\"3\"/><charset val=\"129\"/><scheme val=\"minor\"/><\/font><font><b/><sz val=\"13\"/><color rgb=\"FF000000\"/><name val=\"함초롬바탕\"/><family val=\"1\"/><charset val=\"129\"/><\/font><font><sz val=\"10\"/><color rgb=\"FF000000\"/><name val=\"함초롬바탕\"/><family val=\"1\"/><charset val=\"129\"/><\/font><font><b/><sz val=\"10\"/><color rgb=\"FF000000\"/><name val=\"함초롬바탕\"/><family val=\"1\"/><charset val=\"129\"/><\/font><font><b/><sz val=\"10\"/><color rgb=\"FF000000\"/><name val=\"맑은 고딕\"/><family val=\"3\"/><charset val=\"129\"/><scheme val=\"minor\"/><\/font><font><sz val=\"8\"/><name val=\"맑은 고딕\"/><family val=\"2\"/><charset val=\"129\"/><scheme val=\"minor\"/><\/font><font><sz val=\"10\"/><color theme=\"1\"/><name val=\"함초롬바탕\"/><family val=\"1\"/><charset val=\"129\"/><\/font><\/fonts><fills count=\"4\"><fill><patternFill patternType=\"none\"/><\/fill><fill><patternFill patternType=\"gray125\"/><\/fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFD9D9D9\"/><bgColor indexed=\"64\"/><\/patternFill><\/fill><fill><patternFill patternType=\"solid\"><fgColor theme=\"0\"/><bgColor indexed=\"64\"/><\/patternFill><\/fill><\/fills><borders count=\"34\"><border><left/><right/><top/><bottom/><diagonal/><\/border><border><left/><right/><top/><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><right/><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left/><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left/><right/><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom/><diagonal/><\/border><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top/><bottom style=\"thick\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><right/><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thick\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left/><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thick\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left/><right/><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thick\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left style=\"thick\"><color rgb=\"FF000000\"/><\/left><right/><top style=\"thick\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thick\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left/><right/><top style=\"thick\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thick\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left/><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top style=\"thick\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thick\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><right/><top style=\"thick\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thick\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left/><right style=\"thick\"><color rgb=\"FF000000\"/><\/right><top style=\"thick\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thick\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top style=\"thick\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><right/><top style=\"thick\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left/><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top style=\"thick\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left/><right/><top style=\"thick\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top/><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top/><bottom/><diagonal/><\/border><border><left style=\"thin\"><color indexed=\"64\"/><\/left><right style=\"thin\"><color indexed=\"64\"/><\/right><top style=\"thin\"><color indexed=\"64\"/><\/top><bottom style=\"thin\"><color indexed=\"64\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color indexed=\"64\"/><\/left><right/><top/><bottom style=\"thin\"><color indexed=\"64\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color indexed=\"64\"/><\/left><right/><top style=\"thin\"><color indexed=\"64\"/><\/top><bottom style=\"thin\"><color indexed=\"64\"/><\/bottom><diagonal/><\/border><border><left/><right/><top style=\"thin\"><color indexed=\"64\"/><\/top><bottom style=\"thin\"><color indexed=\"64\"/><\/bottom><diagonal/><\/border><border><left/><right style=\"thin\"><color indexed=\"64\"/><\/right><top style=\"thin\"><color indexed=\"64\"/><\/top><bottom style=\"thin\"><color indexed=\"64\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color indexed=\"64\"/><\/left><right/><top/><bottom/><diagonal/><\/border><border><left/><right style=\"thin\"><color indexed=\"64\"/><\/right><top/><bottom/><diagonal/><\/border><border><left/><right/><top/><bottom style=\"thin\"><color indexed=\"64\"/><\/bottom><diagonal/><\/border><border><left/><right style=\"thin\"><color indexed=\"64\"/><\/right><top/><bottom style=\"thin\"><color indexed=\"64\"/><\/bottom><diagonal/><\/border><border><left style=\"thin\"><color indexed=\"64\"/><\/left><right/><top style=\"thin\"><color indexed=\"64\"/><\/top><bottom/><diagonal/><\/border><border><left/><right/><top style=\"thin\"><color indexed=\"64\"/><\/top><bottom/><diagonal/><\/border><border><left/><right style=\"thin\"><color indexed=\"64\"/><\/right><top style=\"thin\"><color indexed=\"64\"/><\/top><bottom/><diagonal/><\/border><\/borders><cellStyleXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"><alignment vertical=\"center\"/><\/xf><xf numFmtId=\"41\" fontId=\"1\" fillId=\"0\" borderId=\"0\" applyFont=\"0\" applyFill=\"0\" applyBorder=\"0\" applyAlignment=\"0\" applyProtection=\"0\"><alignment vertical=\"center\"/><\/xf><\/cellStyleXfs><cellXfs count=\"71\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"><alignment vertical=\"center\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"2\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"6\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"7\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"2\" borderId=\"16\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"2\" borderId=\"2\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"2\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"2\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"41\" fontId=\"2\" fillId=\"0\" borderId=\"2\" xfId=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"41\" fontId=\"4\" fillId=\"0\" borderId=\"2\" xfId=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"41\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"1\" applyFont=\"1\"><alignment vertical=\"center\"/><\/xf><xf numFmtId=\"0\" fontId=\"3\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"3\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"4\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"3\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"5\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"4\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"5\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"3\" fontId=\"2\" fillId=\"0\" borderId=\"17\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"3\" fontId=\"2\" fillId=\"0\" borderId=\"18\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"3\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"5\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"4\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"8\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"9\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"8\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"10\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"9\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"2\" borderId=\"11\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"2\" borderId=\"12\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"2\" borderId=\"13\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"3\" fontId=\"6\" fillId=\"0\" borderId=\"14\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"6\" fillId=\"0\" borderId=\"12\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"6\" fillId=\"0\" borderId=\"15\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"17\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"18\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"14\" fontId=\"2\" fillId=\"0\" borderId=\"17\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"14\" fontId=\"2\" fillId=\"0\" borderId=\"19\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"14\" fontId=\"2\" fillId=\"0\" borderId=\"18\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"19\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"17\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"19\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"18\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"2\" borderId=\"6\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"2\" borderId=\"20\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"3\" fontId=\"2\" fillId=\"0\" borderId=\"3\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"3\" fontId=\"2\" fillId=\"0\" borderId=\"5\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"3\" fontId=\"2\" fillId=\"0\" borderId=\"4\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"31\" fontId=\"2\" fillId=\"0\" borderId=\"3\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"31\" fontId=\"2\" fillId=\"0\" borderId=\"5\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"31\" fontId=\"2\" fillId=\"0\" borderId=\"4\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"3\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"right\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"5\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"right\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"4\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"right\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"2\" borderId=\"21\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"3\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"22\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"41\" fontId=\"4\" fillId=\"3\" borderId=\"22\" xfId=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"24\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"25\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"26\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"3\" borderId=\"31\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"3\" borderId=\"32\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"3\" borderId=\"33\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"3\" borderId=\"27\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"3\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"3\" borderId=\"28\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"3\" borderId=\"23\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"3\" borderId=\"29\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"3\" borderId=\"30\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf numFmtId=\"0\" fontId=\"8\" fillId=\"3\" borderId=\"22\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" shrinkToFit=\"1\"/><\/xf><\/cellXfs><cellStyles count=\"2\"><cellStyle name=\"쉼표 [0]\" xfId=\"1\" builtinId=\"6\"/><cellStyle name=\"표준\" xfId=\"0\" builtinId=\"0\"/><\/cellStyles><dxfs count=\"0\"/><tableStyles count=\"0\" defaultTableStyle=\"TableStyleMedium2\" defaultPivotStyle=\"PivotStyleLight16\"/><extLst><ext uri=\"{EB79DEF2-80B8-43e5-95BD-54CBDDF9020C}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:slicerStyles defaultSlicerStyle=\"SlicerStyleLight1\"/><\/ext><ext uri=\"{9260A510-F301-46a8-8635-F512D64BE5F5}\" xmlns:x15=\"http://schemas.microsoft.com/office/spreadsheetml/2010/11/main\"><x15:timelineStyles defaultTimelineStyle=\"TimeSlicerStyleLight1\"/><\/ext><\/extLst><\/styleSheet>", "theme": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office 2013 - 2022 테마\"><a:themeElements><a:clrScheme name=\"Office 2013 - 2022\"><a:dk1><a:sysClr val=\"windowText\" lastClr=\"000000\"/><\/a:dk1><a:lt1><a:sysClr val=\"window\" lastClr=\"FFFFFF\"/><\/a:lt1><a:dk2><a:srgbClr val=\"44546A\"/><\/a:dk2><a:lt2><a:srgbClr val=\"E7E6E6\"/><\/a:lt2><a:accent1><a:srgbClr val=\"4472C4\"/><\/a:accent1><a:accent2><a:srgbClr val=\"ED7D31\"/><\/a:accent2><a:accent3><a:srgbClr val=\"A5A5A5\"/><\/a:accent3><a:accent4><a:srgbClr val=\"FFC000\"/><\/a:accent4><a:accent5><a:srgbClr val=\"5B9BD5\"/><\/a:accent5><a:accent6><a:srgbClr val=\"70AD47\"/><\/a:accent6><a:hlink><a:srgbClr val=\"0563C1\"/><\/a:hlink><a:folHlink><a:srgbClr val=\"954F72\"/><\/a:folHlink><\/a:clrScheme><a:fontScheme name=\"Office 2013 - 2022\"><a:majorFont><a:latin typeface=\"Calibri Light\" panose=\"020F0302020204030204\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/><a:font script=\"Jpan\" typeface=\"游ゴシック Light\"/><a:font script=\"Hang\" typeface=\"맑은 고딕\"/><a:font script=\"Hans\" typeface=\"等线 Light\"/><a:font script=\"Hant\" typeface=\"新細明體\"/><a:font script=\"Arab\" typeface=\"Times New Roman\"/><a:font script=\"Hebr\" typeface=\"Times New Roman\"/><a:font script=\"Thai\" typeface=\"Tahoma\"/><a:font script=\"Ethi\" typeface=\"Nyala\"/><a:font script=\"Beng\" typeface=\"Vrinda\"/><a:font script=\"Gujr\" typeface=\"Shruti\"/><a:font script=\"Khmr\" typeface=\"MoolBoran\"/><a:font script=\"Knda\" typeface=\"Tunga\"/><a:font script=\"Guru\" typeface=\"Raavi\"/><a:font script=\"Cans\" typeface=\"Euphemia\"/><a:font script=\"Cher\" typeface=\"Plantagenet Cherokee\"/><a:font script=\"Yiii\" typeface=\"Microsoft Yi Baiti\"/><a:font script=\"Tibt\" typeface=\"Microsoft Himalaya\"/><a:font script=\"Thaa\" typeface=\"MV Boli\"/><a:font script=\"Deva\" typeface=\"Mangal\"/><a:font script=\"Telu\" typeface=\"Gautami\"/><a:font script=\"Taml\" typeface=\"Latha\"/><a:font script=\"Syrc\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Orya\" typeface=\"Kalinga\"/><a:font script=\"Mlym\" typeface=\"Kartika\"/><a:font script=\"Laoo\" typeface=\"DokChampa\"/><a:font script=\"Sinh\" typeface=\"Iskoola Pota\"/><a:font script=\"Mong\" typeface=\"Mongolian Baiti\"/><a:font script=\"Viet\" typeface=\"Times New Roman\"/><a:font script=\"Uigh\" typeface=\"Microsoft Uighur\"/><a:font script=\"Geor\" typeface=\"Sylfaen\"/><a:font script=\"Armn\" typeface=\"Arial\"/><a:font script=\"Bugi\" typeface=\"Leelawadee UI\"/><a:font script=\"Bopo\" typeface=\"Microsoft JhengHei\"/><a:font script=\"Java\" typeface=\"Javanese Text\"/><a:font script=\"Lisu\" typeface=\"Segoe UI\"/><a:font script=\"Mymr\" typeface=\"Myanmar Text\"/><a:font script=\"Nkoo\" typeface=\"Ebrima\"/><a:font script=\"Olck\" typeface=\"Nirmala UI\"/><a:font script=\"Osma\" typeface=\"Ebrima\"/><a:font script=\"Phag\" typeface=\"Phagspa\"/><a:font script=\"Syrn\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Syrj\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Syre\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Sora\" typeface=\"Nirmala UI\"/><a:font script=\"Tale\" typeface=\"Microsoft Tai Le\"/><a:font script=\"Talu\" typeface=\"Microsoft New Tai Lue\"/><a:font script=\"Tfng\" typeface=\"Ebrima\"/><\/a:majorFont><a:minorFont><a:latin typeface=\"Calibri\" panose=\"020F0502020204030204\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/><a:font script=\"Jpan\" typeface=\"游ゴシック\"/><a:font script=\"Hang\" typeface=\"맑은 고딕\"/><a:font script=\"Hans\" typeface=\"等线\"/><a:font script=\"Hant\" typeface=\"新細明體\"/><a:font script=\"Arab\" typeface=\"Arial\"/><a:font script=\"Hebr\" typeface=\"Arial\"/><a:font script=\"Thai\" typeface=\"Tahoma\"/><a:font script=\"Ethi\" typeface=\"Nyala\"/><a:font script=\"Beng\" typeface=\"Vrinda\"/><a:font script=\"Gujr\" typeface=\"Shruti\"/><a:font script=\"Khmr\" typeface=\"DaunPenh\"/><a:font script=\"Knda\" typeface=\"Tunga\"/><a:font script=\"Guru\" typeface=\"Raavi\"/><a:font script=\"Cans\" typeface=\"Euphemia\"/><a:font script=\"Cher\" typeface=\"Plantagenet Cherokee\"/><a:font script=\"Yiii\" typeface=\"Microsoft Yi Baiti\"/><a:font script=\"Tibt\" typeface=\"Microsoft Himalaya\"/><a:font script=\"Thaa\" typeface=\"MV Boli\"/><a:font script=\"Deva\" typeface=\"Mangal\"/><a:font script=\"Telu\" typeface=\"Gautami\"/><a:font script=\"Taml\" typeface=\"Latha\"/><a:font script=\"Syrc\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Orya\" typeface=\"Kalinga\"/><a:font script=\"Mlym\" typeface=\"Kartika\"/><a:font script=\"Laoo\" typeface=\"DokChampa\"/><a:font script=\"Sinh\" typeface=\"Iskoola Pota\"/><a:font script=\"Mong\" typeface=\"Mongolian Baiti\"/><a:font script=\"Viet\" typeface=\"Arial\"/><a:font script=\"Uigh\" typeface=\"Microsoft Uighur\"/><a:font script=\"Geor\" typeface=\"Sylfaen\"/><a:font script=\"Armn\" typeface=\"Arial\"/><a:font script=\"Bugi\" typeface=\"Leelawadee UI\"/><a:font script=\"Bopo\" typeface=\"Microsoft JhengHei\"/><a:font script=\"Java\" typeface=\"Javanese Text\"/><a:font script=\"Lisu\" typeface=\"Segoe UI\"/><a:font script=\"Mymr\" typeface=\"Myanmar Text\"/><a:font script=\"Nkoo\" typeface=\"Ebrima\"/><a:font script=\"Olck\" typeface=\"Nirmala UI\"/><a:font script=\"Osma\" typeface=\"Ebrima\"/><a:font script=\"Phag\" typeface=\"Phagspa\"/><a:font script=\"Syrn\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Syrj\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Syre\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Sora\" typeface=\"Nirmala UI\"/><a:font script=\"Tale\" typeface=\"Microsoft Tai Le\"/><a:font script=\"Talu\" typeface=\"Microsoft New Tai Lue\"/><a:font script=\"Tfng\" typeface=\"Ebrima\"/><\/a:minorFont><\/a:fontScheme><a:fmtScheme name=\"Office 2013 - 2022\"><a:fillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"110000\"/><a:satMod val=\"105000\"/><a:tint val=\"67000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"105000\"/><a:satMod val=\"103000\"/><a:tint val=\"73000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"105000\"/><a:satMod val=\"109000\"/><a:tint val=\"81000\"/><\/a:schemeClr><\/a:gs><\/a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/><\/a:gradFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:satMod val=\"103000\"/><a:lumMod val=\"102000\"/><a:tint val=\"94000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:satMod val=\"110000\"/><a:lumMod val=\"100000\"/><a:shade val=\"100000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"99000\"/><a:satMod val=\"120000\"/><a:shade val=\"78000\"/><\/a:schemeClr><\/a:gs><\/a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/><\/a:gradFill><\/a:fillStyleLst><a:lnStyleLst><a:ln w=\"6350\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/><\/a:ln><a:ln w=\"12700\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/><\/a:ln><a:ln w=\"19050\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/><\/a:ln><\/a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/><\/a:effectStyle><a:effectStyle><a:effectLst/><\/a:effectStyle><a:effectStyle><a:effectLst><a:outerShdw blurRad=\"57150\" dist=\"19050\" dir=\"5400000\" algn=\"ctr\" rotWithShape=\"0\"><a:srgbClr val=\"000000\"><a:alpha val=\"63000\"/><\/a:srgbClr><\/a:outerShdw><\/a:effectLst><\/a:effectStyle><\/a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"><a:tint val=\"95000\"/><a:satMod val=\"170000\"/><\/a:schemeClr><\/a:solidFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"93000\"/><a:satMod val=\"150000\"/><a:shade val=\"98000\"/><a:lumMod val=\"102000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:tint val=\"98000\"/><a:satMod val=\"130000\"/><a:shade val=\"90000\"/><a:lumMod val=\"103000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:shade val=\"63000\"/><a:satMod val=\"120000\"/><\/a:schemeClr><\/a:gs><\/a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/><\/a:gradFill><\/a:bgFillStyleLst><\/a:fmtScheme><\/a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/><a:extLst><a:ext uri=\"{05A4C25C-085E-4340-85A3-A5531E510DB2}\"><thm15:themeFamily xmlns:thm15=\"http://schemas.microsoft.com/office/thememl/2012/main\" name=\"Office 2013 - 2022 Theme\" id=\"{62F939B6-93AF-4DB8-9C6B-D6C7DFDC589F}\" vid=\"{4A3C46E8-61CC-4603-A589-7422A47A8E4A}\"/><\/a:ext><\/a:extLst><\/a:theme>", "travel": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x14ac xr xr2 xr3\" xmlns:x14ac=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\" xmlns:xr2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/revision2\" xmlns:xr3=\"http://schemas.microsoft.com/office/spreadsheetml/2016/revision3\"><sheetPr><pageSetUpPr fitToPage=\"1\"/><\/sheetPr><dimension ref=\"B3:T22\"/><sheetViews><sheetView workbookViewId=\"0\"/><\/sheetViews><sheetFormatPr defaultRowHeight=\"16.899999999999999\" x14ac:dyDescent=\"0.6\"/><cols><col min=\"20\" max=\"20\" width=\"9\" style=\"10\"/><\/cols><sheetData><row r=\"3\" spans=\"2:20\" ht=\"18\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B3\" s=\"11\" t=\"inlineStr\"><is><t>여비 정산 신청서<\/t><\/is><\/c><c r=\"C3\" s=\"11\"/><c r=\"D3\" s=\"11\"/><c r=\"E3\" s=\"11\"/><c r=\"F3\" s=\"11\"/><c r=\"G3\" s=\"11\"/><c r=\"H3\" s=\"11\"/><c r=\"I3\" s=\"11\"/><c r=\"J3\" s=\"11\"/><c r=\"K3\" s=\"11\"/><c r=\"L3\" s=\"11\"/><c r=\"M3\" s=\"11\"/><c r=\"N3\" s=\"11\"/><c r=\"O3\" s=\"11\"/><c r=\"P3\" s=\"11\"/><c r=\"Q3\" s=\"11\"/><c r=\"R3\" s=\"11\"/><c r=\"S3\" s=\"11\"/><c r=\"T3\" s=\"11\"/><\/row><row r=\"4\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B4\" s=\"1\" t=\"inlineStr\"><is><t>소속<\/t><\/is><\/c><c r=\"C4\" s=\"12\"/><c r=\"D4\" s=\"13\"/><c r=\"E4\" s=\"14\" t=\"inlineStr\"><is><t>직급<\/t><\/is><\/c><c r=\"F4\" s=\"15\"/><c r=\"G4\" s=\"15\"/><c r=\"H4\" s=\"16\"/><c r=\"I4\" s=\"12\"/><c r=\"J4\" s=\"17\"/><c r=\"K4\" s=\"17\"/><c r=\"L4\" s=\"13\"/><c r=\"M4\" s=\"14\" t=\"inlineStr\"><is><t>성명<\/t><\/is><\/c><c r=\"N4\" s=\"15\"/><c r=\"O4\" s=\"15\"/><c r=\"P4\" s=\"16\"/><c r=\"Q4\" s=\"12\"/><c r=\"R4\" s=\"17\"/><c r=\"S4\" s=\"17\"/><c r=\"T4\" s=\"13\"/><\/row><row r=\"5\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B5\" s=\"2\" t=\"inlineStr\"><is><t>출장(부임)<\/t><\/is><\/c><c r=\"C5\" s=\"12\" t=\"inlineStr\"><is><t>일시<\/t><\/is><\/c><c r=\"D5\" s=\"13\"/><c r=\"E5\" s=\"20\"/><c r=\"F5\" s=\"21\"/><c r=\"G5\" s=\"21\"/><c r=\"H5\" s=\"21\"/><c r=\"I5\" s=\"21\"/><c r=\"J5\" s=\"21\"/><c r=\"K5\" s=\"21\"/><c r=\"L5\" s=\"21\"/><c r=\"M5\" s=\"21\"/><c r=\"N5\" s=\"21\"/><c r=\"O5\" s=\"21\"/><c r=\"P5\" s=\"21\"/><c r=\"Q5\" s=\"21\"/><c r=\"R5\" s=\"21\"/><c r=\"S5\" s=\"21\"/><c r=\"T5\" s=\"22\"/><\/row><row r=\"6\" spans=\"2:20\" ht=\"17.25\" thickBot=\"1\" x14ac:dyDescent=\"0.65\"><c r=\"B6\" s=\"3\" t=\"inlineStr\"><is><t>일정<\/t><\/is><\/c><c r=\"C6\" s=\"23\" t=\"inlineStr\"><is><t>출장(부임지)<\/t><\/is><\/c><c r=\"D6\" s=\"24\"/><c r=\"E6\" s=\"25\"/><c r=\"F6\" s=\"26\"/><c r=\"G6\" s=\"26\"/><c r=\"H6\" s=\"26\"/><c r=\"I6\" s=\"26\"/><c r=\"J6\" s=\"26\"/><c r=\"K6\" s=\"26\"/><c r=\"L6\" s=\"26\"/><c r=\"M6\" s=\"26\"/><c r=\"N6\" s=\"26\"/><c r=\"O6\" s=\"26\"/><c r=\"P6\" s=\"26\"/><c r=\"Q6\" s=\"26\"/><c r=\"R6\" s=\"26\"/><c r=\"S6\" s=\"26\"/><c r=\"T6\" s=\"27\"/><\/row><row r=\"7\" spans=\"2:20\" ht=\"17.649999999999999\" thickTop=\"1\" thickBot=\"1\" x14ac:dyDescent=\"0.65\"><c r=\"B7\" s=\"28\" t=\"inlineStr\"><is><t>총 여비합계(A+B+C+D)<\/t><\/is><\/c><c r=\"C7\" s=\"29\"/><c r=\"D7\" s=\"30\"/><c r=\"E7\" s=\"31\"/><c r=\"F7\" s=\"32\"/><c r=\"G7\" s=\"32\"/><c r=\"H7\" s=\"32\"/><c r=\"I7\" s=\"32\"/><c r=\"J7\" s=\"32\"/><c r=\"K7\" s=\"32\"/><c r=\"L7\" s=\"32\"/><c r=\"M7\" s=\"32\"/><c r=\"N7\" s=\"32\"/><c r=\"O7\" s=\"32\"/><c r=\"P7\" s=\"32\"/><c r=\"Q7\" s=\"32\"/><c r=\"R7\" s=\"32\"/><c r=\"S7\" s=\"32\"/><c r=\"T7\" s=\"33\"/><\/row><row r=\"8\" spans=\"2:20\" ht=\"17.649999999999999\" thickTop=\"1\" thickBot=\"1\" x14ac:dyDescent=\"0.65\"><c r=\"B8\" s=\"4\" t=\"inlineStr\"><is><t>식비(A)<\/t><\/is><\/c><c r=\"C8\" s=\"34\" t=\"inlineStr\"><is><t>기간<\/t><\/is><\/c><c r=\"D8\" s=\"35\"/><c r=\"E8\" s=\"36\"/><c r=\"F8\" s=\"37\"/><c r=\"G8\" s=\"38\"/><c r=\"H8\" s=\"34\" t=\"inlineStr\"><is><t>식사공제횟수<\/t><\/is><\/c><c r=\"I8\" s=\"39\"/><c r=\"J8\" s=\"35\"/><c r=\"K8\" s=\"40\"/><c r=\"L8\" s=\"41\"/><c r=\"M8\" s=\"41\"/><c r=\"N8\" s=\"42\"/><c r=\"O8\" s=\"34\" t=\"inlineStr\"><is><t>식비정산금<\/t><\/is><\/c><c r=\"P8\" s=\"39\"/><c r=\"Q8\" s=\"39\"/><c r=\"R8\" s=\"35\"/><c r=\"S8\" s=\"18\"/><c r=\"T8\" s=\"19\"/><\/row><row r=\"9\" spans=\"2:20\" ht=\"17.25\" thickTop=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B9\" s=\"5\" t=\"inlineStr\"><is><t>일비(B)<\/t><\/is><\/c><c r=\"C9\" s=\"12\" t=\"inlineStr\"><is><t>기간<\/t><\/is><\/c><c r=\"D9\" s=\"13\"/><c r=\"E9\" s=\"36\"/><c r=\"F9\" s=\"37\"/><c r=\"G9\" s=\"38\"/><c r=\"H9\" s=\"12\" t=\"inlineStr\"><is><t>일비정산금<\/t><\/is><\/c><c r=\"I9\" s=\"17\"/><c r=\"J9\" s=\"17\"/><c r=\"K9\" s=\"17\"/><c r=\"L9\" s=\"17\"/><c r=\"M9\" s=\"17\"/><c r=\"N9\" s=\"13\"/><c r=\"O9\" s=\"45\"/><c r=\"P9\" s=\"46\"/><c r=\"Q9\" s=\"46\"/><c r=\"R9\" s=\"46\"/><c r=\"S9\" s=\"46\"/><c r=\"T9\" s=\"47\"/><\/row><row r=\"10\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B10\" s=\"43\" t=\"inlineStr\"><is><t>숙박비(C)<\/t><\/is><\/c><c r=\"C10\" s=\"12\" t=\"inlineStr\"><is><t>시작일자<\/t><\/is><\/c><c r=\"D10\" s=\"17\"/><c r=\"E10\" s=\"17\"/><c r=\"F10\" s=\"13\"/><c r=\"G10\" s=\"12\" t=\"inlineStr\"><is><t>종료일자<\/t><\/is><\/c><c r=\"H10\" s=\"17\"/><c r=\"I10\" s=\"17\"/><c r=\"J10\" s=\"17\"/><c r=\"K10\" s=\"17\"/><c r=\"L10\" s=\"17\"/><c r=\"M10\" s=\"17\"/><c r=\"N10\" s=\"13\"/><c r=\"O10\" s=\"12\" t=\"inlineStr\"><is><t>금액<\/t><\/is><\/c><c r=\"P10\" s=\"17\"/><c r=\"Q10\" s=\"17\"/><c r=\"R10\" s=\"17\"/><c r=\"S10\" s=\"17\"/><c r=\"T10\" s=\"13\"/><\/row><row r=\"11\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B11\" s=\"44\"/><c r=\"C11\" s=\"20\"/><c r=\"D11\" s=\"21\"/><c r=\"E11\" s=\"21\"/><c r=\"F11\" s=\"22\"/><c r=\"G11\" s=\"20\"/><c r=\"H11\" s=\"21\"/><c r=\"I11\" s=\"21\"/><c r=\"J11\" s=\"21\"/><c r=\"K11\" s=\"21\"/><c r=\"L11\" s=\"21\"/><c r=\"M11\" s=\"21\"/><c r=\"N11\" s=\"22\"/><c r=\"O11\" s=\"20\"/><c r=\"P11\" s=\"21\"/><c r=\"Q11\" s=\"21\"/><c r=\"R11\" s=\"21\"/><c r=\"S11\" s=\"21\"/><c r=\"T11\" s=\"22\"/><\/row><row r=\"12\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B12\" s=\"43\" t=\"inlineStr\"><is><t>운임(D)<\/t><\/is><\/c><c r=\"C12\" s=\"6\" t=\"inlineStr\"><is><t>일자<\/t><\/is><\/c><c r=\"D12\" s=\"12\" t=\"inlineStr\"><is><t>출발지<\/t><\/is><\/c><c r=\"E12\" s=\"13\"/><c r=\"F12\" s=\"12\" t=\"inlineStr\"><is><t>도착지<\/t><\/is><\/c><c r=\"G12\" s=\"17\"/><c r=\"H12\" s=\"17\"/><c r=\"I12\" s=\"13\"/><c r=\"J12\" s=\"12\" t=\"inlineStr\"><is><t>교통편<\/t><\/is><\/c><c r=\"K12\" s=\"13\"/><c r=\"L12\" s=\"12\" t=\"inlineStr\"><is><t>구분<\/t><\/is><\/c><c r=\"M12\" s=\"17\"/><c r=\"N12\" s=\"17\"/><c r=\"O12\" s=\"13\"/><c r=\"P12\" s=\"12\" t=\"inlineStr\"><is><t>지급방법<\/t><\/is><\/c><c r=\"Q12\" s=\"17\"/><c r=\"R12\" s=\"17\"/><c r=\"S12\" s=\"13\"/><c r=\"T12\" s=\"9\" t=\"inlineStr\"><is><t>금액<\/t><\/is><\/c><\/row><row r=\"13\" spans=\"2:20\" ht=\"16.5\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B13\" s=\"54\"/><c r=\"C13\" s=\"7\"/><c r=\"D13\" s=\"12\"/><c r=\"E13\" s=\"13\"/><c r=\"F13\" s=\"20\"/><c r=\"G13\" s=\"21\"/><c r=\"H13\" s=\"21\"/><c r=\"I13\" s=\"22\"/><c r=\"J13\" s=\"12\"/><c r=\"K13\" s=\"13\"/><c r=\"L13\" s=\"20\"/><c r=\"M13\" s=\"21\"/><c r=\"N13\" s=\"21\"/><c r=\"O13\" s=\"22\"/><c r=\"P13\" s=\"12\"/><c r=\"Q13\" s=\"17\"/><c r=\"R13\" s=\"17\"/><c r=\"S13\" s=\"13\"/><c r=\"T13\" s=\"8\"/><\/row><row r=\"14\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B14\" s=\"54\"/><c r=\"C14\" s=\"7\"/><c r=\"D14\" s=\"12\"/><c r=\"E14\" s=\"13\"/><c r=\"F14\" s=\"20\"/><c r=\"G14\" s=\"21\"/><c r=\"H14\" s=\"21\"/><c r=\"I14\" s=\"22\"/><c r=\"J14\" s=\"12\"/><c r=\"K14\" s=\"13\"/><c r=\"L14\" s=\"20\"/><c r=\"M14\" s=\"21\"/><c r=\"N14\" s=\"21\"/><c r=\"O14\" s=\"22\"/><c r=\"P14\" s=\"12\"/><c r=\"Q14\" s=\"17\"/><c r=\"R14\" s=\"17\"/><c r=\"S14\" s=\"13\"/><c r=\"T14\" s=\"8\"/><\/row><row r=\"15\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B15\" s=\"54\"/><c r=\"C15\" s=\"7\"/><c r=\"D15\" s=\"12\"/><c r=\"E15\" s=\"13\"/><c r=\"F15\" s=\"20\"/><c r=\"G15\" s=\"21\"/><c r=\"H15\" s=\"21\"/><c r=\"I15\" s=\"22\"/><c r=\"J15\" s=\"12\"/><c r=\"K15\" s=\"13\"/><c r=\"L15\" s=\"20\"/><c r=\"M15\" s=\"21\"/><c r=\"N15\" s=\"21\"/><c r=\"O15\" s=\"22\"/><c r=\"P15\" s=\"12\"/><c r=\"Q15\" s=\"17\"/><c r=\"R15\" s=\"17\"/><c r=\"S15\" s=\"13\"/><c r=\"T15\" s=\"8\"/><\/row><row r=\"16\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B16\" s=\"54\"/><c r=\"C16\" s=\"7\"/><c r=\"D16\" s=\"20\"/><c r=\"E16\" s=\"22\"/><c r=\"F16\" s=\"20\"/><c r=\"G16\" s=\"21\"/><c r=\"H16\" s=\"21\"/><c r=\"I16\" s=\"22\"/><c r=\"J16\" s=\"20\"/><c r=\"K16\" s=\"22\"/><c r=\"L16\" s=\"20\"/><c r=\"M16\" s=\"21\"/><c r=\"N16\" s=\"21\"/><c r=\"O16\" s=\"22\"/><c r=\"P16\" s=\"20\"/><c r=\"Q16\" s=\"21\"/><c r=\"R16\" s=\"21\"/><c r=\"S16\" s=\"22\"/><c r=\"T16\" s=\"8\"/><\/row><row r=\"17\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B17\" s=\"54\"/><c r=\"C17\" s=\"7\"/><c r=\"D17\" s=\"20\"/><c r=\"E17\" s=\"22\"/><c r=\"F17\" s=\"20\"/><c r=\"G17\" s=\"21\"/><c r=\"H17\" s=\"21\"/><c r=\"I17\" s=\"22\"/><c r=\"J17\" s=\"20\"/><c r=\"K17\" s=\"22\"/><c r=\"L17\" s=\"20\"/><c r=\"M17\" s=\"21\"/><c r=\"N17\" s=\"21\"/><c r=\"O17\" s=\"22\"/><c r=\"P17\" s=\"20\"/><c r=\"Q17\" s=\"21\"/><c r=\"R17\" s=\"21\"/><c r=\"S17\" s=\"22\"/><c r=\"T17\" s=\"8\"/><\/row><row r=\"18\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B18\" s=\"54\"/><c r=\"C18\" s=\"7\"/><c r=\"D18\" s=\"20\"/><c r=\"E18\" s=\"22\"/><c r=\"F18\" s=\"20\"/><c r=\"G18\" s=\"21\"/><c r=\"H18\" s=\"21\"/><c r=\"I18\" s=\"22\"/><c r=\"J18\" s=\"20\"/><c r=\"K18\" s=\"22\"/><c r=\"L18\" s=\"20\"/><c r=\"M18\" s=\"21\"/><c r=\"N18\" s=\"21\"/><c r=\"O18\" s=\"22\"/><c r=\"P18\" s=\"20\"/><c r=\"Q18\" s=\"21\"/><c r=\"R18\" s=\"21\"/><c r=\"S18\" s=\"22\"/><c r=\"T18\" s=\"8\"/><\/row><row r=\"19\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B19\" s=\"44\"/><c r=\"C19\" s=\"12\" t=\"inlineStr\"><is><t>운임 소계<\/t><\/is><\/c><c r=\"D19\" s=\"17\"/><c r=\"E19\" s=\"17\"/><c r=\"F19\" s=\"17\"/><c r=\"G19\" s=\"17\"/><c r=\"H19\" s=\"17\"/><c r=\"I19\" s=\"17\"/><c r=\"J19\" s=\"17\"/><c r=\"K19\" s=\"17\"/><c r=\"L19\" s=\"17\"/><c r=\"M19\" s=\"17\"/><c r=\"N19\" s=\"17\"/><c r=\"O19\" s=\"17\"/><c r=\"P19\" s=\"17\"/><c r=\"Q19\" s=\"17\"/><c r=\"R19\" s=\"17\"/><c r=\"S19\" s=\"13\"/><c r=\"T19\" s=\"8\"/><\/row><row r=\"20\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B20\" s=\"12\" t=\"inlineStr\"><is><t>공무원여비규정에 의하여, 관계서류를 첨부하여 위와같이 여비 정산을 신청합니다.<\/t><\/is><\/c><c r=\"C20\" s=\"17\"/><c r=\"D20\" s=\"17\"/><c r=\"E20\" s=\"17\"/><c r=\"F20\" s=\"17\"/><c r=\"G20\" s=\"17\"/><c r=\"H20\" s=\"17\"/><c r=\"I20\" s=\"17\"/><c r=\"J20\" s=\"17\"/><c r=\"K20\" s=\"17\"/><c r=\"L20\" s=\"17\"/><c r=\"M20\" s=\"17\"/><c r=\"N20\" s=\"17\"/><c r=\"O20\" s=\"17\"/><c r=\"P20\" s=\"17\"/><c r=\"Q20\" s=\"17\"/><c r=\"R20\" s=\"17\"/><c r=\"S20\" s=\"17\"/><c r=\"T20\" s=\"13\"/><\/row><row r=\"21\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B21\" s=\"48\"/><c r=\"C21\" s=\"49\"/><c r=\"D21\" s=\"49\"/><c r=\"E21\" s=\"49\"/><c r=\"F21\" s=\"49\"/><c r=\"G21\" s=\"49\"/><c r=\"H21\" s=\"49\"/><c r=\"I21\" s=\"49\"/><c r=\"J21\" s=\"49\"/><c r=\"K21\" s=\"49\"/><c r=\"L21\" s=\"49\"/><c r=\"M21\" s=\"49\"/><c r=\"N21\" s=\"49\"/><c r=\"O21\" s=\"49\"/><c r=\"P21\" s=\"49\"/><c r=\"Q21\" s=\"49\"/><c r=\"R21\" s=\"49\"/><c r=\"S21\" s=\"49\"/><c r=\"T21\" s=\"50\"/><\/row><row r=\"22\" spans=\"2:20\" x14ac:dyDescent=\"0.6\"><c r=\"B22\" s=\"51\" t=\"inlineStr\"><is><t>신청인<\/t><\/is><\/c><c r=\"C22\" s=\"52\"/><c r=\"D22\" s=\"52\"/><c r=\"E22\" s=\"52\"/><c r=\"F22\" s=\"52\"/><c r=\"G22\" s=\"52\"/><c r=\"H22\" s=\"52\"/><c r=\"I22\" s=\"52\"/><c r=\"J22\" s=\"52\"/><c r=\"K22\" s=\"52\"/><c r=\"L22\" s=\"52\"/><c r=\"M22\" s=\"53\"/><c r=\"N22\" s=\"20\"/><c r=\"O22\" s=\"21\"/><c r=\"P22\" s=\"21\"/><c r=\"Q22\" s=\"21\"/><c r=\"R22\" s=\"21\"/><c r=\"S22\" s=\"21\"/><c r=\"T22\" s=\"22\"/><\/row><\/sheetData><mergeCells count=\"70\"><mergeCell ref=\"B20:T20\"/><mergeCell ref=\"B21:T21\"/><mergeCell ref=\"B22:M22\"/><mergeCell ref=\"N22:T22\"/><mergeCell ref=\"P18:S18\"/><mergeCell ref=\"B12:B19\"/><mergeCell ref=\"D12:E12\"/><mergeCell ref=\"F12:I12\"/><mergeCell ref=\"J12:K12\"/><mergeCell ref=\"L12:O12\"/><mergeCell ref=\"D14:E14\"/><mergeCell ref=\"D18:E18\"/><mergeCell ref=\"F18:I18\"/><mergeCell ref=\"J18:K18\"/><mergeCell ref=\"L18:O18\"/><mergeCell ref=\"C19:S19\"/><mergeCell ref=\"D17:E17\"/><mergeCell ref=\"F17:I17\"/><mergeCell ref=\"J17:K17\"/><mergeCell ref=\"L17:O17\"/><mergeCell ref=\"P17:S17\"/><mergeCell ref=\"P14:S14\"/><mergeCell ref=\"F14:I14\"/><mergeCell ref=\"J14:K14\"/><mergeCell ref=\"L14:O14\"/><mergeCell ref=\"D16:E16\"/><mergeCell ref=\"F16:I16\"/><mergeCell ref=\"J16:K16\"/><mergeCell ref=\"L16:O16\"/><mergeCell ref=\"P16:S16\"/><mergeCell ref=\"D15:E15\"/><mergeCell ref=\"F15:I15\"/><mergeCell ref=\"J15:K15\"/><mergeCell ref=\"L15:O15\"/><mergeCell ref=\"P15:S15\"/><mergeCell ref=\"P12:S12\"/><mergeCell ref=\"D13:E13\"/><mergeCell ref=\"C9:D9\"/><mergeCell ref=\"E9:G9\"/><mergeCell ref=\"H9:N9\"/><mergeCell ref=\"O9:T9\"/><mergeCell ref=\"F13:I13\"/><mergeCell ref=\"J13:K13\"/><mergeCell ref=\"L13:O13\"/><mergeCell ref=\"P13:S13\"/><mergeCell ref=\"B10:B11\"/><mergeCell ref=\"C10:F10\"/><mergeCell ref=\"G10:N10\"/><mergeCell ref=\"O10:T10\"/><mergeCell ref=\"C11:F11\"/><mergeCell ref=\"G11:N11\"/><mergeCell ref=\"O11:T11\"/><mergeCell ref=\"S8:T8\"/><mergeCell ref=\"C5:D5\"/><mergeCell ref=\"E5:T5\"/><mergeCell ref=\"C6:D6\"/><mergeCell ref=\"E6:T6\"/><mergeCell ref=\"B7:D7\"/><mergeCell ref=\"E7:T7\"/><mergeCell ref=\"C8:D8\"/><mergeCell ref=\"E8:G8\"/><mergeCell ref=\"H8:J8\"/><mergeCell ref=\"K8:N8\"/><mergeCell ref=\"O8:R8\"/><mergeCell ref=\"B3:T3\"/><mergeCell ref=\"C4:D4\"/><mergeCell ref=\"E4:H4\"/><mergeCell ref=\"I4:L4\"/><mergeCell ref=\"M4:P4\"/><mergeCell ref=\"Q4:T4\"/><\/mergeCells><phoneticPr fontId=\"7\" type=\"noConversion\"/><pageMargins left=\"0.25\" right=\"0.25\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/><pageSetup paperSize=\"9\" scale=\"76\" orientation=\"landscape\"/><\/worksheet>", "receipt": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x14ac xr xr2 xr3\" xmlns:x14ac=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\" xmlns:xr2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/revision2\" xmlns:xr3=\"http://schemas.microsoft.com/office/spreadsheetml/2016/revision3\"><sheetPr><pageSetUpPr fitToPage=\"1\"/><\/sheetPr><dimension ref=\"B3:I21\"/><sheetViews><sheetView workbookViewId=\"0\"/><\/sheetViews><sheetFormatPr defaultRowHeight=\"16.899999999999999\" x14ac:dyDescent=\"0.6\"/><sheetData><row r=\"3\" spans=\"2:9\" ht=\"18\" x14ac:dyDescent=\"0.6\"><c r=\"B3\" s=\"55\" t=\"inlineStr\"><is><t>증빙자료<\/t><\/is><\/c><c r=\"C3\" s=\"55\"/><c r=\"D3\" s=\"55\"/><c r=\"E3\" s=\"55\"/><c r=\"F3\" s=\"55\"/><c r=\"G3\" s=\"55\"/><c r=\"H3\" s=\"55\"/><c r=\"I3\" s=\"55\"/><\/row><row r=\"4\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B4\" s=\"56\" t=\"inlineStr\"><is><t>구분<\/t><\/is><\/c><c r=\"C4\" s=\"56\"/><c r=\"D4\" s=\"70\"/><c r=\"E4\" s=\"70\"/><c r=\"F4\" s=\"56\" t=\"inlineStr\"><is><t>금액<\/t><\/is><\/c><c r=\"G4\" s=\"56\"/><c r=\"H4\" s=\"57\"/><c r=\"I4\" s=\"57\"/><\/row><row r=\"5\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B5\" s=\"61\"/><c r=\"C5\" s=\"62\"/><c r=\"D5\" s=\"62\"/><c r=\"E5\" s=\"62\"/><c r=\"F5\" s=\"62\"/><c r=\"G5\" s=\"62\"/><c r=\"H5\" s=\"62\"/><c r=\"I5\" s=\"63\"/><\/row><row r=\"6\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B6\" s=\"64\"/><c r=\"C6\" s=\"65\"/><c r=\"D6\" s=\"65\"/><c r=\"E6\" s=\"65\"/><c r=\"F6\" s=\"65\"/><c r=\"G6\" s=\"65\"/><c r=\"H6\" s=\"65\"/><c r=\"I6\" s=\"66\"/><\/row><row r=\"7\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B7\" s=\"64\"/><c r=\"C7\" s=\"65\"/><c r=\"D7\" s=\"65\"/><c r=\"E7\" s=\"65\"/><c r=\"F7\" s=\"65\"/><c r=\"G7\" s=\"65\"/><c r=\"H7\" s=\"65\"/><c r=\"I7\" s=\"66\"/><\/row><row r=\"8\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B8\" s=\"64\"/><c r=\"C8\" s=\"65\"/><c r=\"D8\" s=\"65\"/><c r=\"E8\" s=\"65\"/><c r=\"F8\" s=\"65\"/><c r=\"G8\" s=\"65\"/><c r=\"H8\" s=\"65\"/><c r=\"I8\" s=\"66\"/><\/row><row r=\"9\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B9\" s=\"64\"/><c r=\"C9\" s=\"65\"/><c r=\"D9\" s=\"65\"/><c r=\"E9\" s=\"65\"/><c r=\"F9\" s=\"65\"/><c r=\"G9\" s=\"65\"/><c r=\"H9\" s=\"65\"/><c r=\"I9\" s=\"66\"/><\/row><row r=\"10\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B10\" s=\"64\"/><c r=\"C10\" s=\"65\"/><c r=\"D10\" s=\"65\"/><c r=\"E10\" s=\"65\"/><c r=\"F10\" s=\"65\"/><c r=\"G10\" s=\"65\"/><c r=\"H10\" s=\"65\"/><c r=\"I10\" s=\"66\"/><\/row><row r=\"11\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B11\" s=\"64\"/><c r=\"C11\" s=\"65\"/><c r=\"D11\" s=\"65\"/><c r=\"E11\" s=\"65\"/><c r=\"F11\" s=\"65\"/><c r=\"G11\" s=\"65\"/><c r=\"H11\" s=\"65\"/><c r=\"I11\" s=\"66\"/><\/row><row r=\"12\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B12\" s=\"64\"/><c r=\"C12\" s=\"65\"/><c r=\"D12\" s=\"65\"/><c r=\"E12\" s=\"65\"/><c r=\"F12\" s=\"65\"/><c r=\"G12\" s=\"65\"/><c r=\"H12\" s=\"65\"/><c r=\"I12\" s=\"66\"/><\/row><row r=\"13\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B13\" s=\"64\"/><c r=\"C13\" s=\"65\"/><c r=\"D13\" s=\"65\"/><c r=\"E13\" s=\"65\"/><c r=\"F13\" s=\"65\"/><c r=\"G13\" s=\"65\"/><c r=\"H13\" s=\"65\"/><c r=\"I13\" s=\"66\"/><\/row><row r=\"14\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B14\" s=\"64\"/><c r=\"C14\" s=\"65\"/><c r=\"D14\" s=\"65\"/><c r=\"E14\" s=\"65\"/><c r=\"F14\" s=\"65\"/><c r=\"G14\" s=\"65\"/><c r=\"H14\" s=\"65\"/><c r=\"I14\" s=\"66\"/><\/row><row r=\"15\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B15\" s=\"64\"/><c r=\"C15\" s=\"65\"/><c r=\"D15\" s=\"65\"/><c r=\"E15\" s=\"65\"/><c r=\"F15\" s=\"65\"/><c r=\"G15\" s=\"65\"/><c r=\"H15\" s=\"65\"/><c r=\"I15\" s=\"66\"/><\/row><row r=\"16\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B16\" s=\"64\"/><c r=\"C16\" s=\"65\"/><c r=\"D16\" s=\"65\"/><c r=\"E16\" s=\"65\"/><c r=\"F16\" s=\"65\"/><c r=\"G16\" s=\"65\"/><c r=\"H16\" s=\"65\"/><c r=\"I16\" s=\"66\"/><\/row><row r=\"17\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B17\" s=\"64\"/><c r=\"C17\" s=\"65\"/><c r=\"D17\" s=\"65\"/><c r=\"E17\" s=\"65\"/><c r=\"F17\" s=\"65\"/><c r=\"G17\" s=\"65\"/><c r=\"H17\" s=\"65\"/><c r=\"I17\" s=\"66\"/><\/row><row r=\"18\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B18\" s=\"64\"/><c r=\"C18\" s=\"65\"/><c r=\"D18\" s=\"65\"/><c r=\"E18\" s=\"65\"/><c r=\"F18\" s=\"65\"/><c r=\"G18\" s=\"65\"/><c r=\"H18\" s=\"65\"/><c r=\"I18\" s=\"66\"/><\/row><row r=\"19\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B19\" s=\"64\"/><c r=\"C19\" s=\"65\"/><c r=\"D19\" s=\"65\"/><c r=\"E19\" s=\"65\"/><c r=\"F19\" s=\"65\"/><c r=\"G19\" s=\"65\"/><c r=\"H19\" s=\"65\"/><c r=\"I19\" s=\"66\"/><\/row><row r=\"20\" spans=\"2:9\" ht=\"24.95\" customHeight=\"1\" x14ac:dyDescent=\"0.6\"><c r=\"B20\" s=\"67\"/><c r=\"C20\" s=\"68\"/><c r=\"D20\" s=\"68\"/><c r=\"E20\" s=\"68\"/><c r=\"F20\" s=\"68\"/><c r=\"G20\" s=\"68\"/><c r=\"H20\" s=\"68\"/><c r=\"I20\" s=\"69\"/><\/row><row r=\"21\" spans=\"2:9\" x14ac:dyDescent=\"0.6\"><c r=\"B21\" s=\"56\" t=\"inlineStr\"><is><t>작성자<\/t><\/is><\/c><c r=\"C21\" s=\"56\"/><c r=\"D21\" s=\"58\"/><c r=\"E21\" s=\"59\"/><c r=\"F21\" s=\"59\"/><c r=\"G21\" s=\"59\"/><c r=\"H21\" s=\"59\"/><c r=\"I21\" s=\"60\"/><\/row><\/sheetData><mergeCells count=\"8\"><mergeCell ref=\"B3:I3\"/><mergeCell ref=\"B21:C21\"/><mergeCell ref=\"F4:G4\"/><mergeCell ref=\"B4:C4\"/><mergeCell ref=\"D4:E4\"/><mergeCell ref=\"H4:I4\"/><mergeCell ref=\"D21:I21\"/><mergeCell ref=\"B5:I20\"/><\/mergeCells><phoneticPr fontId=\"7\" type=\"noConversion\"/><pageMargins left=\"0.25\" right=\"0.25\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/><pageSetup paperSize=\"9\" orientation=\"portrait\"/><\/worksheet>"};
+</script>
+<script>/* 출장 여비정산 — 계산 + 엑셀(xlsx) 생성. 양식: 여비 정산 신청서 / 증빙자료(영수증 첨부) */
+(function (G) {
+  'use strict';
+  const TPL = new Proxy({}, { get: (o, k) => G.XLSX_TPL[k] });
+  const MAX_FARES = 6; // 양식의 운임 칸 (13~18행)
+
+  /* ---------- 날짜 ---------- */
+  const pd = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; };
+  const p2 = n => String(n).padStart(2, '0');
+  const ymd = d => `${d.getUTCFullYear()}.${p2(d.getUTCMonth() + 1)}.${p2(d.getUTCDate())}.`;
+  const iso = d => `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
+  function days(t) { const a = pd(t.start), b = pd(t.end || t.start); if (!a || !b || b < a) return a ? 1 : 0; return Math.round((b - a) / 864e5) + 1; }
+  function dayList(t) { const a = pd(t.start), n = days(t), out = []; for (let i = 0; i < n && a; i++) out.push(iso(new Date(a.getTime() + i * 864e5))); return out; }
+  // 2026.11.25. / 2026.11.25. ~ 27. / 2026.11.30. ~ 12.02.
+  function rangeText(s, e) {
+    const a = pd(s), b = pd(e);
+    if (!a) return '';
+    if (!b || b <= a) return ymd(a);
+    if (a.getUTCFullYear() !== b.getUTCFullYear()) return `${ymd(a)} ~ ${ymd(b)}`;
+    if (a.getUTCMonth() !== b.getUTCMonth()) return `${ymd(a)} ~ ${p2(b.getUTCMonth() + 1)}.${p2(b.getUTCDate())}.`;
+    return `${ymd(a)} ~ ${p2(b.getUTCDate())}.`;
+  }
+  const shortDate = s => { const a = pd(s); return a ? ymd(a).slice(2) : ''; }; // 26.11.25.
+  const serial = s => { const a = pd(s); return a ? Math.round((a - Date.UTC(1899, 11, 30)) / 864e5) : null; };
+  const korDate = s => { const a = pd(s); return a ? `${a.getUTCFullYear()}년 ${p2(a.getUTCMonth() + 1)}월 ${p2(a.getUTCDate())}일` : ''; };
+
+  /* ---------- 계산 ---------- */
+  const num = v => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.-]/g, '')); return isFinite(n) ? n : 0; };
+  const has = v => String(v == null ? '' : v).trim() !== '';
+  const won = n => (Math.round(n) || 0).toLocaleString('ko-KR');
+  const fareAmt = f => num(f.amt) * (f.round ? 2 : 1);
+  const faresOf = t => (t.fares || []).filter(f => has(f.amt) || has(f.to) || has(f.from) || has(f.kind));
+  function calc(t, st) {
+    const n = days(t), mealDay = num(st.mealDay), dailyDay = num(st.dailyDay), perMeal = Math.round(mealDay / 3);
+    const ded = Math.max(0, Math.floor(num(t.mealDeduct)));
+    const mealAuto = Math.max(0, n * mealDay - ded * perMeal);
+    const dailyAuto = Math.round(n * dailyDay * (t.halfDaily ? 0.5 : 1));
+    const meal = has(t.mealOver) ? num(t.mealOver) : mealAuto;
+    const daily = has(t.dailyOver) ? num(t.dailyOver) : dailyAuto;
+    const lodge = num((t.lodge || {}).amt);
+    const fares = faresOf(t).slice(0, MAX_FARES), fare = fares.reduce((a, f) => a + fareAmt(f), 0);
+    return { days: n, perMeal, ded, meal, daily, lodge, fare, fares, mealAuto, dailyAuto, total: meal + daily + lodge + fare };
+  }
+  function missing(t, st) {
+    const w = [];
+    if (!t.start) w.push('출장 시작일');
+    if (!has(t.place)) w.push('출장지');
+    if (!has(st.name)) w.push('성명(내 정보)');
+    if (!has(st.org)) w.push('소속(내 정보)');
+    if (faresOf(t).length > MAX_FARES) w.push(`운임은 ${MAX_FARES}줄까지만 양식에 들어가요`);
+    if (t.end && t.start && t.end < t.start) w.push('종료일이 시작일보다 빨라요');
+    return w;
+  }
+
+  /* ---------- XLSX ---------- */
+  const xe = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // 템플릿의 빈 칸 <c r="X" s="n"/> 에 값을 넣는다
+  function setCell(xml, ref, v) {
+    const re = new RegExp(`<c r="${ref}" s="(\\d+)"/>`);
+    if (!re.test(xml)) throw new Error('양식 칸 없음: ' + ref);
+    return xml.replace(re, (m, s) => {
+      if (v == null || v === '') return m;
+      if (typeof v === 'number') return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
+      if (typeof v === 'object') return `<c r="${ref}" s="${s}"><f>${xe(v.f)}</f><v>${v.v}</v></c>`;
+      return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`;
+    });
+  }
+  function travelSheet(t, st) {
+    const c = calc(t, st), r = rangeText(t.start, t.end), L = t.lodge || {};
+    let x = TPL.travel;
+    const put = (ref, v) => { x = setCell(x, ref, v); };
+    put('C4', st.org); put('I4', st.rank); put('Q4', st.name);
+    put('E5', r); put('E6', t.place);
+    put('E7', { f: 'S8+O9+O11+T19', v: c.total });
+    put('E8', r); put('K8', c.ded); put('S8', c.meal);
+    put('E9', r); put('O9', c.daily);
+    put('C11', L.start ? ymd(pd(L.start)) : ''); put('G11', L.end ? ymd(pd(L.end)) : ''); put('O11', c.lodge);
+    c.fares.forEach((f, i) => {
+      const row = 13 + i;
+      put('C' + row, shortDate(f.date || t.start));
+      put('D' + row, f.from || st.origin || '');
+      put('F' + row, f.to || t.place || '');
+      put('J' + row, f.by); put('L' + row, f.kind); put('P' + row, f.pay || st.pay || '');
+      if (has(f.amt)) put('T' + row, f.round ? { f: `${num(f.amt)}*2`, v: fareAmt(f) } : num(f.amt));
+    });
+    put('T19', { f: 'SUM(T13:T18)', v: c.fare });
+    put('B21', serial(t.applyDate) || '');
+    put('N22', st.name);
+    return x;
+  }
+  function receiptSheet(rc, st, hasImg) {
+    let x = TPL.receipt;
+    x = setCell(x, 'D4', rc.kind || '');
+    x = setCell(x, 'H4', has(rc.amt) ? num(rc.amt) : '');
+    x = setCell(x, 'D21', `${st.name ? st.name + '  ' : ''}(인)`);
+    if (hasImg) x = x.replace('</worksheet>', '<drawing r:id="rIdImg"/></worksheet>');
+    return x;
+  }
+  // 그림을 B5:I20 칸 안에 비율 유지해 가운데 배치 (기본 열 너비 72px(맑은 고딕 11), 행 24.95pt)
+  function drawingXml(w, h) {
+    const AW = 8 * 72, AH = Math.round(16 * 24.95 * 96 / 72), pad = 8;
+    const s = Math.min((AW - pad * 2) / w, (AH - pad * 2) / h), cw = Math.round(w * s), chh = Math.round(h * s);
+    const E = 9525, ox = Math.round((AW - cw) / 2), oy = Math.round((AH - chh) / 2);
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>${ox * E}</xdr:colOff><xdr:row>4</xdr:row><xdr:rowOff>${oy * E}</xdr:rowOff></xdr:from><xdr:ext cx="${cw * E}" cy="${chh * E}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="영수증"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rIdPic"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cw * E}" cy="${chh * E}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`;
+  }
+  function sheetName(base, used) {
+    let n = String(base).replace(/[\[\]:*?\/\\']/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || '시트', k = 2, out = n;
+    while (used.has(out)) { const suf = ` (${k++})`; out = n.slice(0, 31 - suf.length) + suf; }
+    used.add(out); return out;
+  }
+  const mmdd = s => { const a = pd(s); return a ? p2(a.getUTCMonth() + 1) + p2(a.getUTCDate()) : ''; };
+  const b64u8 = d => { const b = atob(d.split(',')[1]); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+  // trips: [{trip, imgs:{rid:{data,w,h}}}]
+  function buildXlsx(list, st) {
+    const used = new Set(), sheets = [], files = [], media = [];
+    list.forEach(({ trip: t, imgs }) => {
+      sheets.push({ name: sheetName(`여비정산 ${mmdd(t.start)} ${t.place || ''}`, used), xml: travelSheet(t, st), area: '$B$3:$T$22' });
+      (t.receipts || []).forEach((rc, i) => {
+        const im = imgs && imgs[rc.rid];
+        const sh = { name: sheetName(`증빙 ${mmdd(t.start)}-${i + 1} ${rc.kind || ''}`, used), xml: receiptSheet(rc, st, !!im), area: '$B$3:$I$21' };
+        if (im) { const ext = /^data:image\/png/.test(im.data) ? 'png' : 'jpeg'; media.push(ext); sh.img = { n: media.length, ext, data: b64u8(im.data), w: im.w, h: im.h }; }
+        sheets.push(sh);
+      });
+    });
+    const W = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', PR = 'http://schemas.openxmlformats.org/package/2006/relationships';
+    const ct = [`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>`];
+    files.push({ name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PR}"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>` });
+    const wbRels = [], wbSheets = [], defs = [];
+    sheets.forEach((sh, i) => {
+      const k = i + 1;
+      files.push({ name: `xl/worksheets/sheet${k}.xml`, data: sh.xml });
+      ct.push(`<Override PartName="/xl/worksheets/sheet${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
+      wbRels.push(`<Relationship Id="rId${k}" Type="${R}/worksheet" Target="worksheets/sheet${k}.xml"/>`);
+      wbSheets.push(`<sheet name="${xe(sh.name)}" sheetId="${k}" r:id="rId${k}"/>`);
+      defs.push(`<definedName name="_xlnm.Print_Area" localSheetId="${i}">'${xe(sh.name)}'!${sh.area}</definedName>`);
+      if (sh.img) {
+        const n = sh.img.n;
+        files.push({ name: `xl/worksheets/_rels/sheet${k}.xml.rels`, data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PR}"><Relationship Id="rIdImg" Type="${R}/drawing" Target="../drawings/drawing${n}.xml"/></Relationships>` });
+        files.push({ name: `xl/drawings/drawing${n}.xml`, data: drawingXml(sh.img.w || 1000, sh.img.h || 1400) });
+        files.push({ name: `xl/drawings/_rels/drawing${n}.xml.rels`, data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PR}"><Relationship Id="rIdPic" Type="${R}/image" Target="../media/image${n}.${sh.img.ext}"/></Relationships>` });
+        files.push({ name: `xl/media/image${n}.${sh.img.ext}`, data: sh.img.data });
+        ct.push(`<Override PartName="/xl/drawings/drawing${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`);
+      }
+    });
+    const nS = sheets.length;
+    wbRels.push(`<Relationship Id="rId${nS + 1}" Type="${R}/styles" Target="styles.xml"/>`, `<Relationship Id="rId${nS + 2}" Type="${R}/theme" Target="theme/theme1.xml"/>`);
+    files.push({ name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${W}" xmlns:r="${R}"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${wbSheets.join('')}</sheets><definedNames>${defs.join('')}</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` });
+    files.push({ name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PR}">${wbRels.join('')}</Relationships>` });
+    files.push({ name: 'xl/styles.xml', data: TPL.styles });
+    files.push({ name: 'xl/theme/theme1.xml', data: TPL.theme });
+    ct.push('</Types>');
+    files.unshift({ name: '[Content_Types].xml', data: ct.join('') });
+    return zip(files);
+  }
+
+  /* ---------- ZIP (무압축) ---------- */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], cen = [];
+    let off = 0;
+    const now = new Date(), dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF, dd = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+    files.forEach(f => {
+      const nm = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, dt, true); lh.setUint16(12, dd, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+      lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), nm, data);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+      ch.setUint16(12, dt, true); ch.setUint16(14, dd, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+      ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+      cen.push(new Uint8Array(ch.buffer), nm);
+      off += 30 + nm.length + data.length;
+    });
+    const cenSize = cen.reduce((a, x) => a + x.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, cenSize, true); end.setUint32(16, off, true);
+    const all = parts.concat(cen, [new Uint8Array(end.buffer)]);
+    const out = new Uint8Array(all.reduce((a, x) => a + x.length, 0)); let p = 0;
+    all.forEach(x => { out.set(x, p); p += x.length; });
+    return out;
+  }
+
+  G.TravelCore = { MAX_FARES, calc, missing, buildXlsx, rangeText, shortDate, korDate, days, dayList, won, num, has, fareAmt, faresOf, mmdd, ymd: s => { const a = pd(s); return a ? ymd(a) : ''; } };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+'use strict';
+const T = window.TravelCore;
+const KEY = 'sehan-travel-v1', MAIN_KEY = 'sehan-docs-v1';
+const DEF = { org:'', rank:'', name:'', origin:'', pay:'개인카드 등', by:'자가용', kind:'통행료', mealDay:24000, dailyDay:25000 };
+let D = { settings:{...DEF}, trips:[], cur:null };
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); }
+
+/* ---------- 저장 ---------- */
+function load(){
+  try { const r = localStorage.getItem(KEY); if (r) { const d = JSON.parse(r); D = { settings:{...DEF, ...(d.settings||{})}, trips:d.trips||[], cur:d.cur||null }; } } catch(e){}
+  if (!D.settings.org) { // 문서 작성기 「내 정보」의 기관명에서 소속을 가져온다
+    try { const m = JSON.parse(localStorage.getItem(MAIN_KEY) || '{}'); const o = ((m.settings||{}).org||'').replace(/^세한대학교\s*/, ''); if (o) D.settings.org = o; } catch(e){}
+  }
+}
+let saveT; function save(){ clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch(e){ toast('저장 공간이 부족해요'); } }, 250); }
+const cur = () => D.trips.find(t => t.id === D.cur) || null;
+
+/* 영수증 사진: IndexedDB (localStorage 용량 초과 방지) */
+const IDB = (() => {
+  let dbp; const open = () => dbp || (dbp = new Promise((ok, no) => { const r = indexedDB.open('sehan-travel-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }));
+  const tx = async (mode, f) => { const db = await open(); return new Promise((ok, no) => { const t = db.transaction('img', mode), s = t.objectStore('img'), q = f(s); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }); };
+  return { get: k => tx('readonly', s => s.get(k)), put: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)) };
+})();
+const imgCache = {};
+async function imgOf(rid){ if (!(rid in imgCache)) { try { imgCache[rid] = await IDB.get(rid) || null; } catch(e){ imgCache[rid] = null; } } return imgCache[rid]; }
+async function imgsFor(t){ const o = {}; for (const r of (t.receipts||[])) { const im = await imgOf(r.rid); if (im) o[r.rid] = im; } return o; }
+function shrink(file){ return new Promise((ok, no) => { const fr = new FileReader(); fr.onerror = no; fr.onload = () => { const im = new Image(); im.onerror = () => no(new Error('그림을 읽을 수 없어요')); im.onload = () => { const M = 1600, s = Math.min(1, M / Math.max(im.width, im.height)), w = Math.round(im.width * s), h = Math.round(im.height * s); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h); ok({ data: c.toDataURL('image/jpeg', 0.85), w, h }); }; im.src = fr.result; }; fr.readAsDataURL(file); }); }
+
+/* ---------- 모달 ---------- */
+function ask(msg, o = {}){ return new Promise(ok => { const b = $('#modalBox'); b.innerHTML = `<h3>${esc(o.title||'확인')}</h3><div style="white-space:pre-wrap;line-height:1.6">${esc(msg)}</div><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-a="0">취소</button><button class="btn ${o.danger?'danger':'primary'}" data-a="1">${esc(o.ok||'확인')}</button></div>`; $('#modal').classList.add('on'); b.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { $('#modal').classList.remove('on'); ok(x.dataset.a === '1'); }); }); }
+
+/* ---------- 출장 ---------- */
+function newTrip(){
+  const s = D.settings, d = today();
+  return { id: uid(), start: d, end: d, place: '', purpose: '', mealDeduct: 0, halfDaily: false, mealOver: '', dailyOver: '', lodge: { start: '', end: '', amt: '' }, applyDate: d,
+    fares: [{ date: d, from: '', to: '', by: s.by, kind: s.kind, pay: '', amt: '', round: true }], receipts: [], updated: Date.now() };
+}
+function touch(t){ t.updated = Date.now(); save(); }
+
+/* ---------- 목록 ---------- */
+const checked = new Set();
+function renderList(){
+  const st = D.settings, ts = D.trips.slice().sort((a, b) => (b.start||'').localeCompare(a.start||''));
+  if (!ts.length) { $('#list').innerHTML = '<div class="muted">아직 출장 기록이 없어요. 「+ 새 출장」으로 시작하세요.</div>'; return; }
+  $('#list').innerHTML = `<table class="list"><thead><tr><th style="width:26px"></th><th>출장 일시</th><th>출장지</th><th style="text-align:right">여비 합계</th><th style="width:60px"></th></tr></thead><tbody>${ts.map(t => `<tr data-id="${t.id}" class="${t.id===D.cur?'sel':''}"><td><input type="checkbox" data-ck="${t.id}" ${checked.has(t.id)?'checked':''}></td><td>${esc(T.rangeText(t.start, t.end) || '(날짜 없음)')}</td><td>${esc(t.place || '(출장지 미입력)')}</td><td style="text-align:right">${T.won(T.calc(t, st).total)}원</td><td><button class="btn sm danger" data-del="${t.id}">삭제</button></td></tr>`).join('')}</tbody></table>`;
+  $('#list').querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = e => { if (e.target.closest('input,button')) return; D.cur = tr.dataset.id; save(); renderAll(); });
+  $('#list').querySelectorAll('[data-ck]').forEach(x => x.onchange = () => { x.checked ? checked.add(x.dataset.ck) : checked.delete(x.dataset.ck); });
+  $('#list').querySelectorAll('[data-del]').forEach(x => x.onclick = async () => {
+    const t = D.trips.find(y => y.id === x.dataset.del); if (!t) return;
+    if (!await ask(`「${T.rangeText(t.start, t.end)} ${t.place||''}」 출장 기록을 지울까요?\n영수증 사진도 함께 지워져요.`, { title:'출장 삭제', ok:'삭제', danger:true })) return;
+    (t.receipts||[]).forEach(r => IDB.del(r.rid).catch(()=>{}));
+    D.trips = D.trips.filter(y => y !== t); checked.delete(t.id); if (D.cur === t.id) D.cur = (D.trips[0]||{}).id || null; save(); renderAll();
+  });
+}
+
+/* ---------- 입력 ---------- */
+const BY = ['자가용','대중교통(버스)','철도(KTX 등)','항공','관용차량','택시'];
+const KIND = ['통행료','유류비','주차비','승차권','항공권','택시비'];
+function renderEditor(){
+  const t = cur(), st = D.settings;
+  if (!t) { $('#editor').innerHTML = ''; return; }
+  const c = T.calc(t, st), miss = T.missing(t, st), L = t.lodge || (t.lodge = {});
+  $('#editor').innerHTML = `
+  <div class="card">
+    <h2>출장 정보</h2>
+    <div class="fld"><label>출장 기간</label><div class="two"><input type="date" data-k="start" value="${esc(t.start)}"><input type="date" data-k="end" value="${esc(t.end)}"></div></div>
+    <div class="fld"><label>출장지</label><input type="text" data-k="place" value="${esc(t.place)}" placeholder="예) 천안시 독립기념관"></div>
+    <div class="fld"><label>메모 (양식엔 안 들어감)</label><input type="text" data-k="purpose" value="${esc(t.purpose)}" placeholder="예) 성과공유회 참석"></div>
+    <div class="fld"><label>신청일</label><input type="date" data-k="applyDate" value="${esc(t.applyDate)}"></div>
+  </div>
+  <div class="card">
+    <h2>식비 · 일비 <span class="muted">${c.days}일 기준 자동 계산</span></h2>
+    <div class="fld"><label>식사 공제 횟수</label><div class="row"><input type="number" min="0" step="1" data-k="mealDeduct" value="${esc(t.mealDeduct)}" style="width:90px"><span class="muted">주최 측이 식사를 줬다면 그 끼니 수 (1끼당 ${T.won(c.perMeal)}원 공제)</span></div></div>
+    <div class="fld"><label>일비 감액</label><label class="row" style="font-size:13px"><input type="checkbox" data-k="halfDaily" ${t.halfDaily?'checked':''}> 관용차량 이용 등으로 일비 1/2 지급</label></div>
+    <div class="fld"><label>직접 입력</label><div class="two"><input type="text" inputmode="numeric" data-k="mealOver" value="${esc(t.mealOver)}" placeholder="식비 (자동 ${T.won(c.mealAuto)})"><input type="text" inputmode="numeric" data-k="dailyOver" value="${esc(t.dailyOver)}" placeholder="일비 (자동 ${T.won(c.dailyAuto)})"></div></div>
+    <div class="muted">기준: 식비 1일 ${T.won(st.mealDay)}원, 일비 1일 ${T.won(st.dailyDay)}원 (「내 정보 · 여비 기준」에서 바꿀 수 있어요). 직접 입력 칸은 비워 두면 자동 금액이 들어가요.</div>
+  </div>
+  <div class="card">
+    <h2>숙박비 <span class="muted">숙박이 없으면 비워 두세요</span></h2>
+    <div class="three"><div><div class="muted">시작일자</div><input type="date" data-l="start" value="${esc(L.start)}"></div><div><div class="muted">종료일자</div><input type="date" data-l="end" value="${esc(L.end)}"></div><div><div class="muted">금액 (원)</div><input type="text" inputmode="numeric" data-l="amt" value="${esc(L.amt)}" placeholder="0"></div></div>
+  </div>
+  <div class="card">
+    <h2>운임 <span class="muted">최대 ${T.MAX_FARES}줄 · 왕복은 편도 금액 × 2로 들어가요</span></h2>
+    <table class="fares"><thead><tr><th style="width:118px">일자</th><th>출발지</th><th>도착지</th><th style="width:108px">교통편</th><th style="width:90px">구분</th><th style="width:90px">지급방법</th><th style="width:84px">금액(편도)</th><th style="width:40px">왕복</th><th style="width:26px"></th></tr></thead><tbody>
+    ${(t.fares||[]).map((f, i) => `<tr>
+      <td><input type="date" data-f="${i}" data-fk="date" value="${esc(f.date)}"></td>
+      <td><input type="text" data-f="${i}" data-fk="from" value="${esc(f.from)}" placeholder="${esc(st.origin || '출발지')}"></td>
+      <td><input type="text" data-f="${i}" data-fk="to" value="${esc(f.to)}" placeholder="${esc(t.place || '도착지')}"></td>
+      <td><input type="text" list="dlBy" data-f="${i}" data-fk="by" value="${esc(f.by)}"></td>
+      <td><input type="text" list="dlKind" data-f="${i}" data-fk="kind" value="${esc(f.kind)}"></td>
+      <td><input type="text" data-f="${i}" data-fk="pay" value="${esc(f.pay)}" placeholder="${esc(st.pay)}"></td>
+      <td><input type="text" inputmode="numeric" data-f="${i}" data-fk="amt" value="${esc(f.amt)}" placeholder="0"></td>
+      <td style="text-align:center"><input type="checkbox" data-f="${i}" data-fk="round" ${f.round?'checked':''}></td>
+      <td><button class="btn sm danger" data-fdel="${i}" title="줄 삭제">×</button></td></tr>`).join('')}
+    </tbody></table>
+    <datalist id="dlBy">${BY.map(x => `<option value="${x}">`).join('')}</datalist><datalist id="dlKind">${KIND.map(x => `<option value="${x}">`).join('')}</datalist>
+    <div class="row" style="margin-top:8px"><button class="add" id="fAdd">+ 운임 줄 추가</button><button class="add" id="fDays" title="첫 줄 내용을 출장 기간의 날마다 한 줄씩 복사">출장일마다 첫 줄 복사</button><span class="grow"></span><span class="muted">출발지·도착지·지급방법을 비우면 회색 글자 값이 들어가요</span></div>
+  </div>
+  <div class="card">
+    <h2>증빙자료 (영수증) <span class="muted">사진 1장 = 증빙자료 1쪽</span></h2>
+    <div class="rcpts" id="rcpts">${(t.receipts||[]).map((r, i) => `<div class="rc"><div class="ph" data-ph="${r.rid}">불러오는 중…</div><input type="text" list="dlRc" data-r="${i}" data-rk="kind" value="${esc(r.kind)}" placeholder="구분 (예: 하이패스)"><input type="text" inputmode="numeric" data-r="${i}" data-rk="amt" value="${esc(r.amt)}" placeholder="금액"><button class="btn sm danger" data-rdel="${i}">삭제</button></div>`).join('')}</div>
+    <datalist id="dlRc"><option value="하이패스"><option value="주유 영수증"><option value="통행료 영수증"><option value="주차 영수증"><option value="승차권"><option value="숙박 영수증"></datalist>
+    <div class="row" style="margin-top:8px"><button class="add" id="rAdd">+ 영수증 사진 넣기</button><span class="muted">사진은 이 브라우저에만 저장돼요 (백업 파일·다른 PC엔 안 따라가요)</span></div>
+  </div>
+  <div class="card">
+    <h2>합계</h2>
+    <div class="calc">
+      <span>식비(A)</span><span class="muted">${c.days}일 × ${T.won(st.mealDay)}${c.ded ? ` − ${c.ded}끼 × ${T.won(c.perMeal)}` : ''}${T.has(t.mealOver) ? ' → 직접 입력' : ''}</span><b>${T.won(c.meal)}원</b>
+      <span>일비(B)</span><span class="muted">${c.days}일 × ${T.won(st.dailyDay)}${t.halfDaily ? ' × 1/2' : ''}${T.has(t.dailyOver) ? ' → 직접 입력' : ''}</span><b>${T.won(c.daily)}원</b>
+      <span>숙박비(C)</span><span></span><b>${T.won(c.lodge)}원</b>
+      <span>운임(D)</span><span class="muted">${c.fares.length}줄</span><b>${T.won(c.fare)}원</b>
+      <span class="tot"><b>총 여비</b></span><span class="tot"></span><b class="tot">${T.won(c.total)}원</b>
+    </div>
+    ${miss.length ? `<div class="hint">확인해 주세요: ${miss.map(esc).join(', ')}</div>` : '<div class="ok-box">필요한 칸이 다 채워졌어요. 오른쪽 위 「엑셀(xlsx) 내려받기」를 누르세요.</div>'}
+  </div>`;
+  bindEditor(t);
+  (t.receipts||[]).forEach(async r => { const im = await imgOf(r.rid), el = document.querySelector(`[data-ph="${r.rid}"]`); if (el) el.innerHTML = im ? `<img src="${im.data}" alt="영수증">` : '사진 없음'; });
+}
+function bindEditor(t){
+  const E = $('#editor');
+  const num = v => String(v).replace(/[^0-9]/g, '');
+  E.querySelectorAll('[data-k]').forEach(x => x.addEventListener(x.type === 'checkbox' || x.type === 'date' ? 'change' : 'input', () => {
+    const k = x.dataset.k;
+    let v = x.type === 'checkbox' ? x.checked : x.value;
+    if (['mealOver','dailyOver'].includes(k)) v = num(v);
+    if (k === 'mealDeduct') v = Math.max(0, parseInt(v, 10) || 0);
+    const old = t[k]; t[k] = v;
+    if (k === 'start') { if (!t.end || t.end < v) t.end = v; (t.fares||[]).forEach(f => { if (!f.date || f.date === old) f.date = v; }); }
+    touch(t); x.type === 'text' || x.type === 'number' ? softRender() : renderAll();
+  }));
+  E.querySelectorAll('[data-l]').forEach(x => x.addEventListener(x.type === 'date' ? 'change' : 'input', () => { t.lodge[x.dataset.l] = x.dataset.l === 'amt' ? num(x.value) : x.value; touch(t); x.type === 'date' ? renderAll() : softRender(); }));
+  E.querySelectorAll('[data-f]').forEach(x => x.addEventListener(x.type === 'checkbox' || x.type === 'date' ? 'change' : 'input', () => {
+    const f = t.fares[+x.dataset.f], k = x.dataset.fk; f[k] = x.type === 'checkbox' ? x.checked : (k === 'amt' ? num(x.value) : x.value); touch(t); x.type === 'text' ? softRender() : renderAll();
+  }));
+  E.querySelectorAll('[data-fdel]').forEach(x => x.onclick = () => { t.fares.splice(+x.dataset.fdel, 1); touch(t); renderAll(); });
+  $('#fAdd').onclick = () => {
+    if ((t.fares||[]).length >= T.MAX_FARES) { toast(`양식에는 운임 ${T.MAX_FARES}줄까지 들어가요`); return; }
+    const p = t.fares[t.fares.length - 1] || {}; t.fares.push({ date: p.date || t.start, from: p.from || '', to: p.to || '', by: p.by || D.settings.by, kind: p.kind || D.settings.kind, pay: p.pay || '', amt: '', round: p.round !== false }); touch(t); renderAll();
+  };
+  $('#fDays').onclick = async () => {
+    const ds = T.dayList(t), p = t.fares[0];
+    if (!p) { toast('첫 줄을 먼저 입력하세요'); return; }
+    if (ds.length > T.MAX_FARES) { toast(`출장일이 ${ds.length}일이라 ${T.MAX_FARES}줄까지만 만들어요`); }
+    if (t.fares.length > 1 && !await ask('지금 있는 운임 줄을 첫 줄 내용으로 바꿔 쓸까요?', { ok:'바꾸기' })) return;
+    t.fares = ds.slice(0, T.MAX_FARES).map(d => ({ ...p, date: d })); touch(t); renderAll();
+  };
+  E.querySelectorAll('[data-r]').forEach(x => x.addEventListener('input', () => { const r = t.receipts[+x.dataset.r]; r[x.dataset.rk] = x.dataset.rk === 'amt' ? num(x.value) : x.value; touch(t); softRender(); }));
+  E.querySelectorAll('[data-rdel]').forEach(x => x.onclick = async () => { const r = t.receipts[+x.dataset.rdel]; if (!await ask('이 영수증을 지울까요?', { ok:'삭제', danger:true })) return; IDB.del(r.rid).catch(()=>{}); delete imgCache[r.rid]; t.receipts.splice(+x.dataset.rdel, 1); touch(t); renderAll(); });
+  $('#rAdd').onclick = () => $('#imgFile').click();
+}
+$('#imgFile').onchange = async e => {
+  const t = cur(); if (!t) return;
+  const fs = [...e.target.files]; e.target.value = '';
+  for (const f of fs) {
+    try { const im = await shrink(f), rid = uid(); await IDB.put(rid, im); imgCache[rid] = im; t.receipts = t.receipts || []; t.receipts.push({ rid, kind: '', amt: '' }); }
+    catch(err){ toast('사진을 넣지 못했어요: ' + (err.message || err)); }
+  }
+  touch(t); renderAll();
+};
+
+/* ---------- 미리보기 ---------- */
+function travelHTML(t, st){
+  const c = T.calc(t, st), r = T.rangeText(t.start, t.end), L = t.lodge || {}, v = x => esc(x == null ? '' : x), w = n => n ? T.won(n) : (n === 0 ? '0' : '');
+  const td = (x, cs = 1, cl = 'v', rs = 1) => `<td colspan="${cs}"${rs > 1 ? ` rowspan="${rs}"` : ''} class="${cl}">${x}</td>`;
+  const fr = [];
+  for (let i = 0; i < T.MAX_FARES; i++) {
+    const f = c.fares[i];
+    fr.push(`<tr>${i === 0 ? '' : ''}${td(f ? v(T.shortDate(f.date || t.start)) : '')}${td(f ? v(f.from || st.origin) : '', 2)}${td(f ? v(f.to || t.place) : '', 4)}${td(f ? v(f.by) : '', 2)}${td(f ? v(f.kind) : '', 4)}${td(f ? v(f.pay || st.pay) : '', 4)}${td(f && T.has(f.amt) ? w(T.fareAmt(f)) : '')}</tr>`);
+  }
+  return `<div class="sheet"><table class="xf"><colgroup><col style="width:7%"><col style="width:7.5%">${'<col>'.repeat(16)}<col style="width:7.5%"></colgroup>
+  <tr>${td('여비 정산 신청서', 19, 'title')}</tr>
+  <tr>${td('소속', 1, 'h')}${td(v(st.org), 2, '')}${td('직급', 4, 'h')}${td(v(st.rank), 4, '')}${td('성명', 4, 'h')}${td(v(st.name), 4, '')}</tr>
+  <tr>${td('출장(부임)', 1, 'h')}${td('일시', 2, '')}${td(v(r), 16)}</tr>
+  <tr>${td('일정', 1, 'h')}${td('출장(부임지)', 2, '')}${td(v(t.place), 16)}</tr>
+  <tr class="thick">${td('총 여비합계(A+B+C+D)', 3, 'h b')}${td(w(c.total), 16, 'v b')}</tr>
+  <tr class="thick">${td('식비(A)', 1, 'h b')}${td('기간', 2, '')}${td(v(r), 3)}${td('식사공제횟수', 3, '')}${td(String(c.ded), 4)}${td('식비정산금', 4, '')}${td(w(c.meal), 2)}</tr>
+  <tr class="thick">${td('일비(B)', 1, 'h b')}${td('기간', 2, '')}${td(v(r), 3)}${td('일비정산금', 7, '')}${td(w(c.daily), 6)}</tr>
+  <tr>${td('숙박비(C)', 1, 'h b', 2)}${td('시작일자', 4, '')}${td('종료일자', 8, '')}${td('금액', 6, '')}</tr>
+  <tr>${td(v(L.start ? T.ymd(L.start) : ''), 4)}${td(v(L.end ? T.ymd(L.end) : ''), 8)}${td(w(c.lodge), 6)}</tr>
+  <tr>${td('운임(D)', 1, 'h b', 8)}${td('일자', 1, '')}${td('출발지', 2, '')}${td('도착지', 4, '')}${td('교통편', 2, '')}${td('구분', 4, '')}${td('지급방법', 4, '')}${td('금액', 1, '')}</tr>
+  ${fr.join('')}
+  <tr>${td('운임 소계', 17, '')}${td(w(c.fare))}</tr>
+  <tr>${td('공무원여비규정에 의하여, 관계서류를 첨부하여 위와같이 여비 정산을 신청합니다.', 19, '')}</tr>
+  <tr>${td(v(T.korDate(t.applyDate)), 19)}</tr>
+  <tr>${td('신청인', 12, 'r')}${td(v(st.name), 7)}</tr>
+  </table></div>`;
+}
+async function renderPreview(){
+  const t = cur(), st = D.settings;
+  if (!t) { $('#pv').innerHTML = '<div class="muted" style="padding:20px">출장을 고르거나 새로 만드세요.</div>'; return; }
+  let h = travelHTML(t, st);
+  const rs = t.receipts || [];
+  for (const r of rs) {
+    const im = await imgOf(r.rid);
+    h += `<div class="sheet rsheet"><table class="xf"><colgroup>${'<col>'.repeat(8)}</colgroup><tr>${'<td colspan="8" class="title">증빙자료</td>'}</tr><tr><td colspan="2" class="h">구분</td><td colspan="2" class="v">${esc(r.kind)}</td><td colspan="2" class="h">금액</td><td colspan="2" class="v">${r.amt ? T.won(T.num(r.amt)) : ''}</td></tr><tr><td colspan="8" style="padding:0"><div class="img">${im ? `<img src="${im.data}" alt="영수증">` : ''}</div></td></tr><tr><td colspan="2" class="h">작성자</td><td colspan="6">${esc(st.name ? st.name + '  ' : '')}(인)</td></tr></table></div>`;
+  }
+  $('#pv').innerHTML = h;
+}
+function softRender(){ clearTimeout(softRender.h); softRender.h = setTimeout(() => { renderList(); renderPreview(); renderTotals(); }, 200); }
+function renderTotals(){ // 입력 중 포커스를 잃지 않도록 합계 카드만 다시 그림
+  const t = cur(); if (!t) return;
+  const ae = document.activeElement, key = ae && (ae.dataset.k || ae.dataset.l || (ae.dataset.f != null ? ae.dataset.f + ae.dataset.fk : '') || (ae.dataset.r != null ? 'r' + ae.dataset.r + ae.dataset.rk : ''));
+  const pos = ae && ae.selectionStart;
+  renderEditor();
+  if (key) { const el = [...$('#editor').querySelectorAll('input')].find(x => (x.dataset.k || x.dataset.l || (x.dataset.f != null ? x.dataset.f + x.dataset.fk : '') || (x.dataset.r != null ? 'r' + x.dataset.r + x.dataset.rk : '')) === key); if (el) { el.focus(); try { if (pos != null) el.setSelectionRange(pos, pos); } catch(e){} } }
+}
+function renderAll(){ renderList(); renderEditor(); renderPreview(); }
+
+/* ---------- 내려받기 ---------- */
+function download(u8, name){ const b = new Blob([u8], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+const fileSafe = s => String(s||'').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
+async function gateMissing(ts){ const st = D.settings, ws = []; ts.forEach(t => { const m = T.missing(t, st); if (m.length) ws.push(`· ${T.rangeText(t.start, t.end) || '(날짜 없음)'} ${t.place||''}: ${m.join(', ')}`); }); return !ws.length || ask(`아직 빈 칸이 있어요.\n${ws.join('\n')}\n\n그래도 내려받을까요?`, { ok:'그래도 받기' }); }
+$('#btnXlsx').onclick = async () => {
+  const t = cur(); if (!t) { toast('출장을 먼저 고르세요'); return; }
+  if (!await gateMissing([t])) return;
+  const st = D.settings;
+  download(T.buildXlsx([{ trip: t, imgs: await imgsFor(t) }], st), fileSafe(`여비정산_${st.name||''}${T.mmdd(t.start)} ${t.place||''}`) + '.xlsx');
+};
+$('#btnMulti').onclick = async () => {
+  const ts = D.trips.filter(t => checked.has(t.id)).sort((a, b) => (a.start||'').localeCompare(b.start||''));
+  if (!ts.length) { toast('목록에서 받을 출장을 체크하세요'); return; }
+  if (!await gateMissing(ts)) return;
+  const list = []; for (const t of ts) list.push({ trip: t, imgs: await imgsFor(t) });
+  download(T.buildXlsx(list, D.settings), fileSafe(`여비정산_${D.settings.name||''}_${ts.length}건`) + '.xlsx');
+};
+$('#btnPrint').onclick = () => window.print();
+
+/* ---------- 설정 ---------- */
+$('#btnSettings').onclick = () => {
+  const s = D.settings, b = $('#modalBox');
+  const F = (k, l, ph = '', type = 'text') => `<div class="fld"><label>${l}</label><input type="${type}" data-s="${k}" value="${esc(s[k])}" placeholder="${esc(ph)}"></div>`;
+  b.innerHTML = `<h3>내 정보 · 여비 기준</h3><div class="muted" style="margin-bottom:10px">이 브라우저에만 저장돼요.</div>
+  ${F('org','소속','예) 충남앵커사업단')}${F('rank','직급','예) 직원')}${F('name','성명','신청인 이름')}${F('origin','기본 출발지','예) 당진시 세한대학교')}${F('pay','기본 지급방법','개인카드 등')}${F('by','기본 교통편','자가용')}${F('kind','기본 운임 구분','통행료')}
+  ${F('mealDay','식비 (1일, 원)','24000','number')}${F('dailyDay','일비 (1일, 원)','25000','number')}
+  <div class="muted">식사 공제는 1끼당 식비 1일 금액의 1/3로 계산해요. 기준 금액이 바뀌면 여기서 고치세요.</div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="sCancel">닫기</button><button class="btn primary" id="sSave">저장</button></div>`;
+  $('#modal').classList.add('on');
+  $('#sCancel').onclick = () => $('#modal').classList.remove('on');
+  $('#sSave').onclick = () => { b.querySelectorAll('[data-s]').forEach(x => { s[x.dataset.s] = x.type === 'number' ? (Number(x.value) || 0) : x.value.trim(); }); save(); $('#modal').classList.remove('on'); renderAll(); toast('저장했어요'); };
+};
+
+/* ---------- 백업 ---------- */
+$('#btnExport').onclick = () => { const b = new Blob([JSON.stringify({ kind:'sehan-travel', v:1, ...D }, null, 1)], { type:'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `여비정산_백업_${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); };
+$('#btnImport').onclick = () => $('#importFile').click();
+$('#importFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const r = new FileReader(); r.onload = async () => {
+  try { const d = JSON.parse(r.result); if (!Array.isArray(d.trips)) throw 0;
+    const ids = new Set(D.trips.map(t => t.id)), add = d.trips.filter(t => !ids.has(t.id));
+    if (!await ask(`백업에서 출장 ${add.length}건을 추가할까요? (이미 있는 건은 그대로 둬요)`, { ok:'추가' })) return;
+    D.trips.push(...add); if (d.settings && !D.settings.name) D.settings = { ...DEF, ...d.settings }; save(); renderAll(); toast(`${add.length}건 추가했어요`);
+  } catch(err){ toast('여비정산 백업 파일이 아니에요'); } }; r.readAsText(f); };
+
+$('#btnNew').onclick = () => { const t = newTrip(); D.trips.push(t); D.cur = t.id; save(); renderAll(); if (!D.settings.name) setTimeout(() => toast('먼저 「내 정보 · 여비 기준」에서 성명·소속을 넣어 두세요'), 300); };
+
+load();
+if (!cur() && D.trips.length) D.cur = D.trips[0].id;
+renderAll();
+</script>
+</body>
+</html>
