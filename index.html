@@ -227,6 +227,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
   .gian .d-table td.h{background:#C0CDEF}
   .gian .d-table td,.gian .d-table th{font-family:'굴림체',GulimChe,'굴림',Gulim,monospace;font-size:10pt}
   .d-kvl{white-space:pre-wrap;margin:0}
+  .kw{white-space:nowrap}
   .d-table td{word-break:normal;overflow-wrap:anywhere}
   .d-kv{display:grid;grid-template-columns:max-content 1fr;column-gap:.4em;padding-left:1.2em}
   .d-kv span{white-space:pre-wrap}
@@ -1096,9 +1097,11 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
   const isGian = doc => doc.blocks.some(b => b.t === 'kv' || (b.t === 'p' && /^(제    목|수신자)/.test(b.r.map(r => r.x).join(''))));
   function toHTML(doc) {
     const g = isGian(doc);
-    return (g ? '<div class="gian">' : '') + toHTML0(doc) + (g ? '</div>' : '');
+    return (g ? '<div class="gian">' : '') + toHTML0(doc, g) + (g ? '</div>' : '');
   }
-  function toHTML0(doc) {
+  // 기안문 미리보기: 한글은 어절(띄어쓰기 단위)을 쪼개지 않지만 브라우저는 「중·」「(탄소」 같은 문장부호 앞뒤에서 줄을 바꿈 → 그런 어절은 묶어 둠
+  const kw = (s, g) => { const e = esc(s); return g ? e.replace(/[^ \n]+/g, t => t.length <= 30 && /[^가-힣A-Za-z0-9]/.test(t.replace(/&(amp|lt|gt|quot);/g, 'a')) ? `<span class="kw">${t}</span>` : t) : e; };
+  function toHTML0(doc, g) {
     return doc.blocks.map(bk => {
       if (bk.t === 'blank') return '<p class="d-blank">&nbsp;</p>';
       if (bk.t === 'gap') return '<div class="d-gap"></div>';
@@ -1106,11 +1109,11 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
       if (bk.t === 'rtitle') return `<div class="d-rtitle${bk.pb ? ' pbx' : ''}"><div class="bar top"></div><div class="tt">${esc(bk.x)}</div><div class="bar bot"></div></div>`;
       if (bk.t === 'sec') return `<div class="d-sec"><span class="n">${esc(bk.n)}</span><span class="nm">${esc(bk.x)}</span></div>`;
       if (bk.t === 'rpage') return `<div class="d-rpage${bk.first ? '' : ' pb'}"><div class="rt">영수증 붙임철</div><table class="d-rtable"><colgroup><col style="width:17.7%"><col style="width:7.3%"><col style="width:25%"><col style="width:25%"><col style="width:25%"></colgroup><tr><td class="lb">지출비목</td><td colspan="4" class="ds">${esc(bk.desc)}</td></tr><tr><td class="lb">청구금액</td><td colspan="4" class="am">${esc(bk.amt)}</td></tr><tr><td colspan="5" class="box">영수증을 붙이는 곳</td></tr><tr><td colspan="2" class="ft">영수증매수<br>(본페이지)</td><td class="ft">${esc(bk.cnt)}</td><td class="ft">비고</td><td class="ft">${esc(bk.note)}</td></tr></table></div>`;
-      if (bk.t === 'kv') { const K = kvLines(bk); return K.lines.map((x, i) => `<p class="d-kvl" style="padding-left:${K.Ws[i] * 0.5}em;text-indent:-${K.Ws[i] * 0.5}em">${esc(x)}</p>`).join(''); }
-      if (bk.t === 'attach') { const W = dw(ATT_LB); return bk.items.map((x, i) => `<p class="d-kvl" style="padding-left:${W * 0.5}em;text-indent:-${W * 0.5}em">${i ? esc(' '.repeat(W)) : esc(ATT_LB)}${esc(x)}</p>`).join(''); }
+      if (bk.t === 'kv') { const K = kvLines(bk); return K.lines.map((x, i) => `<p class="d-kvl" style="padding-left:${K.Ws[i] * 0.5}em;text-indent:-${K.Ws[i] * 0.5}em">${kw(x, g)}</p>`).join(''); }
+      if (bk.t === 'attach') { const W = dw(ATT_LB); return bk.items.map((x, i) => `<p class="d-kvl" style="padding-left:${(W + 3) * 0.5}em;text-indent:-${(W + 3) * 0.5}em">${i ? esc(' '.repeat(W)) : esc(ATT_LB)}${kw(x, g)}</p>`).join(''); }
       if (bk.t === 'pagebreak') return '<div class="d-pb"></div>';
       if (bk.t === 'p' && bk.s === 'ititle') return `<p class="d-ititle"><span>${esc(bk.r.map(r => r.x).join(''))}</span></p>`;
-      if (bk.t === 'p') return `<p class="d-${bk.s}">${bk.r.map(r => r.b ? `<b>${esc(r.x)}</b>` : esc(r.x)).join('')}</p>`;
+      if (bk.t === 'p') { const gp = g ? gianPara(bk) : null; return `<p class="d-${bk.s}"${gp ? ` style="padding-left:${gp.W * 0.5}em;text-indent:-${gp.W * 0.5}em"` : ''}>${gp ? esc(gp.pre) : ''}${bk.r.map(r => r.b ? `<b>${kw(r.x, g)}</b>` : kw(r.x, g)).join('')}</p>`; }
       if (bk.t === 'table') {
         const tot = bk.w.reduce((a, x) => a + x, 0);
         return `<table class="d-table"><colgroup>${bk.w.map(x => `<col style="width:${x / tot * 100}%">`).join('')}</colgroup>${bk.rows.map(row => `<tr>${row.map(c => `<td${c.span ? ` colspan="${c.span}"` : ''}${c.rs ? ` rowspan="${c.rs}"` : ''}${c.bf === 11 ? ' data-bl="1"' : ''} class="${c.bf === 10 ? 'nb ' : ''}${c.bf === 4 ? 'h ' : ''}${c.h ? 'h ' : ''}${c.ph ? 'ph ' : ''}a-${c.a || 'c'}"${c.ps ? ` style="${c.psch ? 'min-height' : 'height'}:${Math.round(c.h0 / 75)}px;${c.psch ? '' : `height:${Math.round(c.h0 / 75)}px;`}vertical-align:top;padding:${c.psch ? '6px 10px' : '10px 18px'}"` : bk.rowH ? ` style="height:${Math.round(bk.rowH / 75)}px"` : ''}>${c.ps ? c.ps.map(q => `<p class="a-${q.a || 'l'}${c.psch ? ' sm' : ''}"${q.b ? ' style="font-weight:700"' : ''}>${q.x ? esc(q.x) : '&nbsp;'}</p>`).join('') : `${c.b ? '<b>' : ''}${esc(c.x).replace(/\n/g, '<br>')}${c.b ? '</b>' : ''}`}</td>`).join('')}</tr>`).join('')}</table>`;
@@ -1165,6 +1168,7 @@ label.f textarea{min-height:64px;resize:vertical;line-height:1.5}
   .gian .d-table td.h{background:#C0CDEF}
   .gian .d-table td,.gian .d-table th{font-family:'굴림체',GulimChe,'굴림',Gulim,monospace;font-size:10pt}
   .d-kvl{white-space:pre-wrap;margin:0}
+  .kw{white-space:nowrap}
   .d-table td{word-break:normal;overflow-wrap:anywhere}
   .d-kv{display:grid;grid-template-columns:max-content 1fr;column-gap:.4em;padding-left:1.2em}
   .d-kv span{white-space:pre-wrap}
@@ -3139,7 +3143,32 @@ function fixView(p){ const g = C.isGoods(p), sv = C.isSvc(p); if (p.sub!=='field
 function currentDoc(){ const p = cur(); return C.addExtra(currentDoc0(), (p.extraKv||{})[view]); }
 function currentDoc0(){ const p = cur(), st = S.settings; return view==='mplan' ? C.buildMtgPlan(st,p) : view==='notice' ? C.buildNotice(st,p) : view==='att' ? C.buildAttendance(st,p) : view==='minutes' ? C.buildMinutes(st,p) : view==='resol' ? C.buildResolution(st,p) : view==='expert' ? C.buildConsent(st,p) : view==='moup' ? C.buildMouPlan(st,p) : view==='moua' ? C.buildMouAgree(st,p) : view==='insp' ? C.buildInspect(st,p) : view==='fplan' ? C.buildFieldPlan(st,p) : view==='fexp' ? C.buildFieldExpert(st,p) : view==='fsign' ? C.buildFieldSign(st,p) : view==='frep' ? C.buildFieldExpertReport(st,p) : view==='task' ? C.buildTask(st,p) : view==='contract' ? C.buildContract(st,p) : view==='start' ? C.buildStart(st,p) : view==='done' ? C.buildDone(st,p) : view==='sinsp' ? C.buildSvcInsp(st,p) : view==='req' ? (reqDoc==='form' && !C.isSvc(p) ? C.buildBuyForm(st,p) : C.buildCoop(st,p)) : view==='chg' ? C.buildChange(st,p) : view==='settle' ? C.buildSettle(st,p) : view==='adv' ? C.buildAdvance(st,p) : view==='result' ? C.buildResult(st,p) : view==='rplan' ? C.buildResultPlan(st,p) : view==='rcpt' ? C.buildReceipts(st,p) : C.buildPlan(st,p); }
 // 미리보기: 종이 폭(A4 794px)과 쪽 여백을 한글과 똑같이 두고, 화면이 좁으면 통째로 축소 (줄바꿈 위치가 한글과 같게)
-function fitSheet(){ const el = document.getElementById('sheet'); if (!el) return; const o = el.parentElement, w = o.clientWidth - 36; el.style.zoom = w > 0 && w < 794 ? (w/794).toFixed(4) : ''; }
+// 축소는 zoom이 아니라 transform으로: zoom은 글자 크기가 반올림돼서 줄바꿈 위치가 한글과 달라짐 (transform은 794px 그대로 배치한 뒤 그림만 줄임)
+function fitSheet(){ const el = document.getElementById('sheet'); if (!el) return; const o = el.parentElement, w = o.clientWidth - 36;
+  el.style.zoom = ''; const k = w > 0 && w < 794 ? w/794 : 1;
+  if (k === 1){ el.style.transform = el.style.transformOrigin = el.style.marginBottom = el.style.marginRight = el.style.marginLeft = ''; return; }
+  el.style.transformOrigin = '0 0'; el.style.transform = `scale(${k})`; el.style.marginLeft = '0'; el.style.marginRight = `${-794*(1-k)}px`; el.style.marginBottom = `${-el.offsetHeight*(1-k)}px`; }
+// 미리보기 일부만 끌어 선택해 복사할 때: 화면에 보이는 글꼴·들여쓰기·가운데 정렬·표 선과 색을 글자에 직접 붙임 (class는 전자결재 편집기로 넘어가지 않음)
+function inlineCopyHTML(sel, sheet){
+  const rg = sel.getRangeAt(0);
+  const src = [...sheet.querySelectorAll('*')]; src.forEach((n, i) => n.setAttribute('data-ci', i));
+  const frag = rg.cloneContents(); src.forEach(n => n.removeAttribute('data-ci'));
+  const P = ['font-family','font-size','font-weight','font-style','text-decoration','color','text-align','padding-left','padding-right','padding-top','padding-bottom','text-indent','line-height','margin-top','margin-bottom','vertical-align','background-color','border-top','border-right','border-bottom','border-left','width','border-collapse'];
+  frag.querySelectorAll('[data-ci]').forEach(n => { const o = src[+n.getAttribute('data-ci')]; n.removeAttribute('data-ci'); n.removeAttribute('class'); if (!o) return; const cs = getComputedStyle(o);
+    const pt = v => v.replace(/(-?[\d.]+)px/g, (m, x) => `${+(x*0.75).toFixed(2)}pt`);
+    const skip = (k, v) => /^(0px|none|normal|auto|start|baseline|rgba\(0, 0, 0, 0\))$/.test(v) || /^0px none/.test(v) || (k==='font-weight' && v==='400') || (k==='color' && v==='rgb(0, 0, 0)');
+    const keys = n.tagName==='SPAN' || n.tagName==='B' ? ['font-weight','font-style','text-decoration'] : P.filter(k => !(k==='width' && !/^(TABLE|TD|COL)$/.test(n.tagName)) && !(k==='border-collapse' && n.tagName!=='TABLE'));
+    let st = keys.map(k => [k, cs.getPropertyValue(k)]).filter(([k, v]) => !skip(k, v)).map(([k, v]) => `${k}:${pt(v)}`).join(';');
+    if (n.tagName==='TABLE') st += ';table-layout:fixed;width:100%';
+    if (n.tagName==='P') st += ';margin:0';
+    if (st) n.setAttribute('style', st.replace(/^;/, '')); else n.removeAttribute('style'); });
+  frag.querySelectorAll('span:not([style])').forEach(n => n.replaceWith(...n.childNodes));
+  const w = document.createTreeWalker(frag, NodeFilter.SHOW_TEXT); const ts = []; let t; while ((t = w.nextNode())) ts.push(t);
+  ts.forEach(x => { x.data = x.data.replace(/^ +| {2,}/g, m => '\u00a0'.repeat(m.length)); });
+  const box = document.createElement('div'); box.appendChild(frag);
+  if (box.firstElementChild && box.firstElementChild.tagName === 'TR') { const tb = document.createElement('table'); tb.setAttribute('style','border-collapse:collapse;table-layout:fixed;width:100%'); while (box.firstChild) tb.appendChild(box.firstChild); box.appendChild(tb); }
+  return box.innerHTML;
+}
 function drawPreview(){ const el = document.getElementById('sheet'); if (!el) return; const d = currentDoc(), m = C.pageBox(d); el.style.padding = `${m.t}px ${m.r}px ${m.b}px ${m.l}px`; el.innerHTML = C.toHTML(d); fitSheet(); }
 window.addEventListener('resize', fitSheet);
 
@@ -3264,9 +3293,7 @@ document.addEventListener('copy', e => {
     let html, text;
     if (got.length >= all.length * 0.9) { html = C.toPasteHTML(d); text = C.toText(d); }
     else {
-      const box = document.createElement('div'); for (let i = 0; i < sel.rangeCount; i++) box.appendChild(sel.getRangeAt(i).cloneContents());
-      box.querySelectorAll('[class],[style]').forEach(n => { n.removeAttribute('class'); n.style.removeProperty('zoom'); n.style.removeProperty('font-family'); n.style.removeProperty('font-size'); });
-      html = `<div style="font-family:굴림체,GulimChe,'굴림',Gulim;font-size:12pt;line-height:160%;">${box.innerHTML}</div>`; text = sel.toString();
+      html = inlineCopyHTML(sel, sh); text = sel.toString();
     }
     e.clipboardData.setData('text/html', html); e.clipboardData.setData('text/plain', text); e.preventDefault();
   } catch(_){}
