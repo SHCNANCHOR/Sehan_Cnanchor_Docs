@@ -38,10 +38,20 @@ table.list th{font-weight:600;color:var(--muted);text-align:left;padding:4px;bor
 table.list td{padding:5px 4px;border-bottom:1px solid #eef0f4}
 table.list tr.sel td{background:var(--accent-weak)}
 table.list tr{cursor:pointer}
-table.fares{width:100%;border-collapse:collapse;font-size:12.5px}
-table.fares th{font-weight:600;color:var(--muted);text-align:left;padding:2px 3px}
-table.fares td{padding:2px}
-table.fares input,table.fares select{padding:4px 5px;font-size:12.5px}
+.fare{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.fare-h{display:flex;align-items:center;gap:10px}
+.fare-h .k{font-weight:700;min-width:52px}
+.fare-h .won{font-size:16px;font-weight:700;margin-left:auto;white-space:nowrap}
+.fare-h label{display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap}
+.fare-b{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:8px}
+.fare-b .f>span{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+.fare-b .f .u{display:flex;align-items:center;gap:5px;font-size:13px}
+.fare details{margin-top:8px;font-size:12.5px}
+.fare summary{cursor:pointer;color:var(--muted)}
+.fare .more{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.fare .more span{color:var(--muted);display:block;margin-bottom:2px}
+.adds{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.linkb{border:0;background:none;color:var(--accent);padding:0;cursor:pointer;text-decoration:underline;font-size:12.5px}
 .add{border:1px dashed var(--line);background:transparent;color:var(--accent);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:12.5px}
 .add:hover{border-color:var(--accent)}
 .rcpts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -150,7 +160,7 @@ table.xf td.r{text-align:right;padding-right:14px}
   const fuelOne = (f, st) => { const e = effOf(f, st); return e ? Math.floor(num(f.km) * num(f.price) / e) : 0; };
   const oneWay = (f, st) => isFuel(f) ? fuelOne(f, st) : num(f.amt);
   const fareAmt = (f, st) => oneWay(f, st) * (f.round ? 2 : 1);
-  const faresOf = t => (t.fares || []).filter(f => has(f.amt) || has(f.km) || has(f.to) || has(f.from) || has(f.kind));
+  const faresOf = t => (t.fares || []).filter(f => isFuel(f) || (f.kind !== '유류비' && has(f.amt)));
   function calc(t, st) {
     const n = days(t), perMeal = num(st.mealPer), dailyDay = num(st.dailyDay), meals = n * 3;
     const ded = Math.max(0, Math.floor(num(t.mealDeduct)));
@@ -185,6 +195,12 @@ table.xf td.r{text-align:right;padding-right:14px}
     return out;
   }
   const oilPrice = (tbl, date, type) => { const r = (tbl || {})[date], i = { '휘발유': 0, '경유': 1 }[type]; return r && i != null && r[i] ? r[i] : null; };
+  // 그날 유가가 아직 발표 전이면 가장 가까운 앞 날짜(10일 이내)의 유가 → { p, date }
+  function oilNear(find, date, type) {
+    const a = pd(date); if (!a) return null;
+    for (let i = 0; i <= 10; i++) { const d = iso(new Date(a.getTime() - i * 864e5)), p = find(d, type); if (p) return { p, date: d }; }
+    return null;
+  }
 
   function missing(t, st) {
     const w = [];
@@ -192,7 +208,8 @@ table.xf td.r{text-align:right;padding-right:14px}
     if (!has(t.place)) w.push('출장지');
     if (!has(st.name)) w.push('성명(내 정보)');
     if (!has(st.org)) w.push('소속(내 정보)');
-    if (faresOf(t).some(f => f.kind === '유류비' && !isFuel(f))) w.push('유류비 줄의 거리·유가');
+    (t.fares || []).filter(f => f.kind === '유류비').forEach(f => { if (!has(f.km)) w.push('유류비의 편도 거리'); if (!has(f.price)) w.push('유류비의 유가'); });
+    if ((t.fares || []).some(f => isFuel(f) && f.priceFrom)) w.push('출장일 유가가 아직 발표 전이라 최근 유가로 계산했어요 (다음 날 다시 열면 자동으로 바뀌어요)');
     if (faresOf(t).length > MAX_FARES) w.push(`운임은 ${MAX_FARES}줄까지만 양식에 들어가요`);
     if (t.end && t.start && t.end < t.start) w.push('종료일이 시작일보다 빨라요');
     return w;
@@ -331,14 +348,14 @@ table.xf td.r{text-align:right;padding-right:14px}
     return out;
   }
 
-  G.TravelCore = { MAX_FARES, calc, missing, buildXlsx, rangeText, shortDate, korDate, days, dayList, won, num, has, fareAmt, faresOf, EFF, effOf, isFuel, fuelOne, oneWay, parseOil, oilPrice, mmdd, ymd: s => { const a = pd(s); return a ? ymd(a) : ''; } };
+  G.TravelCore = { MAX_FARES, calc, missing, buildXlsx, rangeText, shortDate, korDate, days, dayList, won, num, has, fareAmt, faresOf, EFF, effOf, isFuel, fuelOne, oneWay, parseOil, oilPrice, oilNear, mmdd, ymd: s => { const a = pd(s); return a ? ymd(a) : ''; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
 'use strict';
 const T = window.TravelCore;
 const KEY = 'sehan-travel-v1', MAIN_KEY = 'sehan-docs-v1';
-const DEF = { org:'', rank:'', name:'', origin:'', pay:'개인카드 등', by:'자가용', kind:'통행료', mealPer:8000, dailyDay:25000, eff_휘발유:11.97, eff_경유:12.52, eff_LPG:8.83, distUrl:'', distPass:'' };
+const DEF = { org:'', rank:'', name:'', origin:'', pay:'개인카드 등', mealPer:8000, dailyDay:25000, eff_휘발유:11.97, eff_경유:12.52, eff_LPG:8.83, distUrl:'', distPass:'', fuel:'휘발유' };
 const OPINET = 'https://www.opinet.co.kr/searRouteSelect.do';
 let D = { settings:{...DEF}, trips:[], cur:null, prices:{} };
 const $ = s => document.querySelector(s);
@@ -372,10 +389,15 @@ function shrink(file){ return new Promise((ok, no) => { const fr = new FileReade
 function ask(msg, o = {}){ return new Promise(ok => { const b = $('#modalBox'); b.innerHTML = `<h3>${esc(o.title||'확인')}</h3><div style="white-space:pre-wrap;line-height:1.6">${esc(msg)}</div><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-a="0">취소</button><button class="btn ${o.danger?'danger':'primary'}" data-a="1">${esc(o.ok||'확인')}</button></div>`; $('#modal').classList.add('on'); b.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { $('#modal').classList.remove('on'); ok(x.dataset.a === '1'); }); }); }
 
 /* ---------- 출장 ---------- */
+function newFare(kind, date){
+  const car = kind === '유류비' || kind === '통행료' || kind === '주차비';
+  const f = { date, from: '', to: '', by: car ? '자가용' : '', kind, pay: '', amt: '', round: kind !== '주차비' };
+  return kind === '유류비' ? { ...f, km: '', fuelType: D.settings.fuel || '휘발유', price: '' } : f;
+}
 function newTrip(){
-  const s = D.settings, d = today();
+  const d = today();
   return { id: uid(), start: d, end: d, place: '', purpose: '', mealDeduct: 0, halfDaily: false, mealOver: '', dailyOver: '', lodge: { start: '', end: '', amt: '' }, applyDate: d,
-    fares: [{ date: d, from: '', to: '', by: s.by, kind: s.kind, pay: '', amt: '', round: true }], receipts: [], updated: Date.now() };
+    fares: [newFare('유류비', d), newFare('통행료', d)], receipts: [], updated: Date.now() };
 }
 function touch(t){ t.updated = Date.now(); autofill(t); save(); }
 
@@ -393,7 +415,7 @@ function autofill(t){
   (t.fares||[]).forEach(f => {
     if (f.kind !== '유류비') return;
     f.fuelType = f.fuelType || '휘발유';
-    if (!f.price || f.priceAuto) { const p = oilOf(t.start, f.fuelType); f.price = p ? String(p) : ''; f.priceAuto = !!p; }
+    if (!f.price || f.priceAuto) { const o = T.oilNear(oilOf, t.start, f.fuelType); f.price = o ? String(o.p) : ''; f.priceAuto = !!o; f.priceFrom = o && o.date !== t.start ? o.date : ''; }
     const key = routeKey(t, f);
     if (f.kmApi && f.kmApi !== key) { f.km = ''; f.kmApi = ''; }
     if (!f.km || (f.kmAuto && f.kmAuto !== key)) { const k = key ? knownKm(key, f) : ''; f.km = k; f.kmAuto = k ? key : ''; }
@@ -415,10 +437,18 @@ async function findDist(t, f){
   try {
     const r = await distCall({ op:'route', from, to });
     if (routeKey(t, f) !== key) return; // 찾는 사이 장소가 바뀜
-    f.km = String(r.km); f.kmAuto = ''; f.kmApi = key;
+    // 같은 출장 안의 같은 구간(날마다 반복)은 함께 채운다
+    t.fares.filter(x => x === f || (x.kind === '유류비' && !x.km && routeKey(t, x) === key)).forEach(x => { x.km = String(r.km); x.kmAuto = ''; x.kmApi = key; });
     distInfo.set(f, `${r.from} → ${r.to}, ${r.km}km${r.toll ? `, 예상 통행료 ${T.won(r.toll)}원 (실제 금액은 영수증 기준)` : ''}`);
     touch(t); renderAll(); toast(`편도 ${r.km}km를 넣었어요`);
   } catch(e){ toast(e.message); }
+}
+// 출장지·출발지를 다 적고 칸을 벗어나면 거리를 한 번 찾아 넣는다
+const distTried = new WeakMap();
+function autoDist(t){
+  if (!t || !D.settings.distUrl) return;
+  const f = (t.fares||[]).find(x => x.kind === '유류비' && !x.km && routeKey(t, x) && distTried.get(x) !== routeKey(t, x));
+  if (f) { distTried.set(f, routeKey(t, f)); findDist(t, f); }
 }
 function oilRange(){ const ds = [...new Set([...Object.keys(OIL_BASE), ...Object.keys(D.prices)])].sort(); return ds.length ? `${ds[0].replace(/-/g, '.')} ~ ${ds[ds.length-1].replace(/-/g, '.')}` : ''; }
 
@@ -441,6 +471,28 @@ function renderList(){
 /* ---------- 입력 ---------- */
 const BY = ['자가용','대중교통(버스)','철도(KTX 등)','항공','관용차량','택시'];
 const KIND = ['통행료','유류비','주차비','승차권','항공권','택시비'];
+const openFares = new WeakSet(); // 「자세히」를 펼친 항목
+function fareCard(t, f, i, st){
+  const inp = (k, o = '') => `<input type="text" data-f="${i}" data-fk="${k}" value="${esc(f[k])}" ${o}>`;
+  const fuel = f.kind === '유류비', ok = fuel ? T.isFuel(f) : T.has(f.amt), eff = T.effOf(f, st);
+  const from = f.from || st.origin, to = f.to || t.place;
+  let body, note = [];
+  if (fuel) {
+    body = `<div class="f"><span>편도 거리</span><div class="u">${inp('km', 'inputmode="decimal" style="width:80px" placeholder="0"')}km${st.distUrl ? `<button class="btn sm" data-dist="${i}">거리 찾기</button>` : ''}</div></div>
+      <div class="f"><span>연료</span><select data-f="${i}" data-fk="fuelType" style="width:90px">${['휘발유','경유','LPG'].map(x => `<option ${f.fuelType === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div class="f"><span>유가 ${f.priceAuto ? '(자동)' : ''}</span><div class="u">${inp('price', 'inputmode="decimal" style="width:90px" placeholder="0"')}원/L</div></div>`;
+    if (ok) note.push(`${esc(f.km)}km × ${T.num(f.price).toLocaleString('ko-KR')}원 ÷ 연비 ${eff} = 편도 ${T.won(T.oneWay(f, st))}원`);
+    if (f.priceFrom) note.push(`출장일 유가는 아직 발표 전이라 ${esc(T.ymd(f.priceFrom))} 유가를 넣었어요. 발표되면 자동으로 바뀌어요.`);
+    if (!f.price) note.push(f.fuelType === 'LPG' ? `LPG 유가는 자동으로 못 가져와요. <a href="${OPINET}" target="_blank" rel="noopener">오피넷에서 확인</a>` : '이 날짜의 유가가 없어요. 출장 시작일을 확인하거나 유가를 직접 넣어 주세요.');
+    if (f.kmAuto) note.push('거리는 지난 출장에 넣은 값이에요.');
+    if (f.kmApi && distInfo.has(f)) note.push(`카카오 길찾기: ${esc(distInfo.get(f))}`);
+    if (!f.km && !st.distUrl) note.push('<button class="linkb" data-distset>거리 자동 계산 연결하기</button>');
+  } else body = `<div class="f"><span>${f.round ? '편도 금액' : '금액'}</span><div class="u">${inp('amt', 'inputmode="numeric" style="width:120px" placeholder="0"')}원</div></div>`;
+  return `<div class="fare"><div class="fare-h"><span class="k">${esc(f.kind || '기타')}</span><label><input type="checkbox" data-f="${i}" data-fk="round" ${f.round ? 'checked' : ''}> 왕복 (×2)</label><span class="won">${ok ? T.won(T.fareAmt(f, st)) + '원' : '<span class="muted">금액 없음</span>'}</span><button class="btn sm danger" data-fdel="${i}" title="이 항목 삭제">×</button></div>
+    <div class="fare-b">${body}</div>${note.length ? `<div class="muted" style="margin-top:6px;line-height:1.6">${note.join('<br>')}</div>` : ''}
+    <details data-fopen="${i}" ${openFares.has(f) ? 'open' : ''}><summary>${esc(T.shortDate(f.date || t.start))} ${esc(from || '출발지')} → ${esc(to || '도착지')} · ${esc(f.by || '교통편')} · ${esc(f.pay || st.pay || '지급방법')} (고치기)</summary>
+    <div class="more"><div><span>일자</span><input type="date" data-f="${i}" data-fk="date" value="${esc(f.date)}"></div><div><span>출발지</span>${inp('from', `placeholder="${esc(st.origin || '출발지')}"`)}</div><div><span>도착지</span>${inp('to', `placeholder="${esc(t.place || '도착지')}"`)}</div><div><span>교통편</span>${inp('by', 'list="dlBy"')}</div><div><span>구분</span>${inp('kind', 'list="dlKind"')}</div><div><span>지급방법</span>${inp('pay', `placeholder="${esc(st.pay)}"`)}</div></div></details></div>`;
+}
 function renderEditor(){
   const t = cur(), st = D.settings;
   if (!t) { $('#editor').innerHTML = ''; return; }
@@ -465,30 +517,12 @@ function renderEditor(){
     <div class="three"><div><div class="muted">시작일자</div><input type="date" data-l="start" value="${esc(L.start)}"></div><div><div class="muted">종료일자</div><input type="date" data-l="end" value="${esc(L.end)}"></div><div><div class="muted">금액 (원)</div><input type="text" inputmode="numeric" data-l="amt" value="${esc(L.amt)}" placeholder="0"></div></div>
   </div>
   <div class="card">
-    <h2>운임 <span class="muted">최대 ${T.MAX_FARES}줄 · 왕복은 편도 금액 × 2로 들어가요</span></h2>
-    <table class="fares"><thead><tr><th style="width:118px">일자</th><th>출발지</th><th>도착지</th><th style="width:108px">교통편</th><th style="width:90px">구분</th><th style="width:90px">지급방법</th><th style="width:84px">금액(편도)</th><th style="width:40px">왕복</th><th style="width:26px"></th></tr></thead><tbody>
-    ${(t.fares||[]).map((f, i) => `<tr>
-      <td><input type="date" data-f="${i}" data-fk="date" value="${esc(f.date)}"></td>
-      <td><input type="text" data-f="${i}" data-fk="from" value="${esc(f.from)}" placeholder="${esc(st.origin || '출발지')}"></td>
-      <td><input type="text" data-f="${i}" data-fk="to" value="${esc(f.to)}" placeholder="${esc(t.place || '도착지')}"></td>
-      <td><input type="text" list="dlBy" data-f="${i}" data-fk="by" value="${esc(f.by)}"></td>
-      <td><input type="text" list="dlKind" data-f="${i}" data-fk="kind" value="${esc(f.kind)}"></td>
-      <td><input type="text" data-f="${i}" data-fk="pay" value="${esc(f.pay)}" placeholder="${esc(st.pay)}"></td>
-      <td>${f.kind === '유류비' ? `<input type="text" readonly tabindex="-1" style="background:#f3f5f8" value="${T.isFuel(f) ? T.won(T.oneWay(f, st)) : ''}" placeholder="아래 입력" title="거리 × 유가 ÷ 연비">` : `<input type="text" inputmode="numeric" data-f="${i}" data-fk="amt" value="${esc(f.amt)}" placeholder="0">`}</td>
-      <td style="text-align:center"><input type="checkbox" data-f="${i}" data-fk="round" ${f.round?'checked':''}></td>
-      <td><button class="btn sm danger" data-fdel="${i}" title="줄 삭제">×</button></td></tr>${f.kind === '유류비' ? `<tr><td></td><td colspan="8" style="padding-bottom:8px"><div class="row" style="gap:6px;font-size:12.5px;background:#f6f8fb;border-radius:7px;padding:5px 8px">
-        <span class="muted">편도 거리</span><input type="text" inputmode="decimal" data-f="${i}" data-fk="km" value="${esc(f.km)}" placeholder="km" style="width:70px">${f.kmAuto ? '<span class="muted">지난 출장 값</span>' : ''}
-        ${st.distUrl ? `<button class="btn sm" data-dist="${i}" title="카카오 길찾기 거리">거리 찾기</button>` : ''}
-        <select data-f="${i}" data-fk="fuelType" style="width:84px">${['휘발유','경유','LPG'].map(x => `<option ${(f.fuelType||'휘발유')===x?'selected':''}>${x}</option>`).join('')}</select>
-        <span class="muted">출장일 유가</span><input type="text" inputmode="numeric" data-f="${i}" data-fk="price" value="${esc(f.price)}" placeholder="원/L" style="width:76px">${f.priceAuto ? '<span class="muted">자동</span>' : ''}
-        <span class="muted">연비 ${T.effOf({ fuelType: f.fuelType || '휘발유' }, st)}km/L</span>
-        <a class="btn sm" href="${OPINET}" target="_blank" rel="noopener" title="출발지·도착지를 넣어 거리와 그날 유가 확인">오피넷 열기</a>
-        <span class="muted">${T.isFuel(f) ? `${f.km} × ${T.num(f.price).toLocaleString('ko-KR')} ÷ ${T.effOf({ fuelType: f.fuelType || '휘발유' }, st)} = ${T.won(T.oneWay(f, st))}원${f.round ? ` × 2 = ${T.won(T.fareAmt(f, st))}원` : ''}` : ''}</span>${f.kmApi && distInfo.has(f) ? `<span class="muted" style="flex-basis:100%">카카오 길찾기: ${esc(distInfo.get(f))}</span>` : ''}</div></td></tr>` : ''}`).join('')}
-    </tbody></table>
+    <h2>운임 <span class="grow"></span><span>${T.won(c.fare)}원</span></h2>
+    <div class="adds">${['유류비','통행료','주차비','버스·기차 등'].map(k => `<button class="add" data-fadd="${k}">+ ${k}</button>`).join('')}</div>
+    ${(t.fares||[]).map((f, i) => fareCard(t, f, i, st)).join('') || '<div class="muted">위 버튼으로 쓴 항목을 추가하세요. 없으면 비워 두면 돼요.</div>'}
     <datalist id="dlBy">${BY.map(x => `<option value="${x}">`).join('')}</datalist><datalist id="dlKind">${KIND.map(x => `<option value="${x}">`).join('')}</datalist>
-    <div class="row" style="margin-top:8px"><button class="add" id="fAdd">+ 운임 줄 추가</button><button class="add" id="fFuel" title="자가용 유류비: 오피넷 거리·유가 × 공무원 기준 연비">+ 유류비 줄 추가</button><button class="add" id="fDays" title="첫 줄 내용을 출장 기간의 날마다 한 줄씩 복사">출장일마다 첫 줄 복사</button><span class="grow"></span><span class="muted">출발지·도착지·지급방법을 비우면 회색 글자 값이 들어가요</span></div>
-    <div class="muted" style="margin-top:6px">유류비 = 편도 거리 × 출장 시작일 유가 ÷ 공무원 기준 연비 (원 미만 버림), 왕복이면 × 2. 유가(휘발유·경유)는 오피넷 전국 평균으로, 한 번 갔던 구간이면 거리도 자동으로 들어가요.</div>
-    <div class="row" style="margin-top:8px"><button class="add" id="btnOil">유가표 불러오기</button><span class="muted">${oilRange() ? `유가표 ${oilRange()}` : '아직 유가표가 없어요'}</span></div>
+    <div class="row">${c.days > 1 && (t.fares||[]).length ? '<button class="add" id="fDays" title="첫날 항목을 출장 기간의 날마다 똑같이 만들어요">첫날 항목을 날마다 반복</button>' : ''}<span class="muted">금액이 빈 항목은 신청서에 안 들어가요. 최대 ${T.MAX_FARES}줄이에요.</span></div>
+    <div class="muted" style="margin-top:6px">유가는 오피넷 전국 평균이에요 (${oilRange() || '유가표 없음'}). <button class="linkb" id="btnOil">유가표 직접 불러오기</button></div>
   </div>
   <div class="card">
     <h2>증빙자료 (영수증) <span class="muted">사진 1장 = 증빙자료 1쪽</span></h2>
@@ -519,31 +553,31 @@ function bindEditor(t){
     if (['mealOver','dailyOver'].includes(k)) v = num(v);
     if (k === 'mealDeduct') v = Math.max(0, parseInt(v, 10) || 0);
     const old = t[k]; t[k] = v;
-    if (k === 'start') { if (!t.end || t.end < v) t.end = v; (t.fares||[]).forEach(f => { if (!f.date || f.date === old) f.date = v; }); }
+    if (k === 'start') { if (!t.end || t.end < v || t.end === old) t.end = v; // 당일 출장이면 종료일도 같이 옮김
+      (t.fares||[]).forEach(f => { if (!f.date || f.date === old) f.date = v; }); }
     touch(t); x.type === 'text' || x.type === 'number' ? softRender() : renderAll();
   }));
   E.querySelectorAll('[data-l]').forEach(x => x.addEventListener(x.type === 'date' ? 'change' : 'input', () => { t.lodge[x.dataset.l] = x.dataset.l === 'amt' ? num(x.value) : x.value; touch(t); x.type === 'date' ? renderAll() : softRender(); }));
   E.querySelectorAll('[data-f]').forEach(x => x.addEventListener(x.type === 'checkbox' || x.type === 'date' ? 'change' : 'input', () => {
-    const f = t.fares[+x.dataset.f], k = x.dataset.fk; f[k] = x.type === 'checkbox' ? x.checked : (k === 'amt' ? num(x.value) : k === 'km' || k === 'price' ? x.value.replace(/[^0-9.]/g, '') : x.value); if (k === 'km') { f.kmAuto = ''; f.kmApi = ''; } if (k === 'price') f.priceAuto = false; touch(t); x.type === 'text' ? softRender() : renderAll();
+    const f = t.fares[+x.dataset.f], k = x.dataset.fk; f[k] = x.type === 'checkbox' ? x.checked : (k === 'amt' ? num(x.value) : k === 'km' || k === 'price' ? x.value.replace(/[^0-9.]/g, '') : x.value); if (k === 'km') { f.kmAuto = ''; f.kmApi = ''; } if (k === 'price') { f.priceAuto = false; f.priceFrom = ''; } if (k === 'fuelType') D.settings.fuel = f.fuelType; touch(t); x.type === 'text' ? softRender() : renderAll();
   }));
   $('#btnOil').onclick = oilModal;
   E.querySelectorAll('[data-dist]').forEach(x => x.onclick = () => findDist(t, t.fares[+x.dataset.dist]));
-  $('#fFuel').onclick = () => {
-    if ((t.fares||[]).length >= T.MAX_FARES) { toast(`양식에는 운임 ${T.MAX_FARES}줄까지 들어가요`); return; }
-    const p = t.fares[0] || {}; t.fares.push({ date: p.date || t.start, from: p.from || '', to: p.to || '', by: '자가용', kind: '유류비', pay: p.pay || '', amt: '', km: '', fuelType: '휘발유', price: '', round: true }); touch(t); renderAll();
-    const nf = t.fares[t.fares.length - 1]; if (D.settings.distUrl && !nf.km && routeKey(t, nf)) findDist(t, nf);
-  };
+  E.querySelectorAll('[data-distset]').forEach(x => x.onclick = () => $('#btnSettings').click());
+  E.querySelectorAll('[data-fopen]').forEach(x => x.ontoggle = () => { const f = t.fares[+x.dataset.fopen]; if (f) x.open ? openFares.add(f) : openFares.delete(f); });
+  E.querySelectorAll('[data-fadd]').forEach(x => x.onclick = () => {
+    if ((t.fares = t.fares || []).length >= T.MAX_FARES) { toast(`신청서에는 운임 ${T.MAX_FARES}줄까지 들어가요`); return; }
+    const k = x.dataset.fadd, f = newFare(k === '버스·기차 등' ? '승차권' : k, t.start);
+    if (f.kind === '승차권') openFares.add(f); // 교통편을 골라야 하므로 펼쳐 둔다
+    t.fares.push(f); touch(t); renderAll(); autoDist(t);
+    const el = E.querySelector(`[data-f="${t.fares.length - 1}"][data-fk="${f.kind === '유류비' ? 'km' : 'amt'}"]`); if (el) el.focus();
+  });
   E.querySelectorAll('[data-fdel]').forEach(x => x.onclick = () => { t.fares.splice(+x.dataset.fdel, 1); touch(t); renderAll(); });
-  $('#fAdd').onclick = () => {
-    if ((t.fares||[]).length >= T.MAX_FARES) { toast(`양식에는 운임 ${T.MAX_FARES}줄까지 들어가요`); return; }
-    const p = t.fares[t.fares.length - 1] || {}; t.fares.push({ date: p.date || t.start, from: p.from || '', to: p.to || '', by: p.by || D.settings.by, kind: p.kind || D.settings.kind, pay: p.pay || '', amt: '', round: p.round !== false }); touch(t); renderAll();
-  };
-  $('#fDays').onclick = async () => {
-    const ds = T.dayList(t), p = t.fares[0];
-    if (!p) { toast('첫 줄을 먼저 입력하세요'); return; }
-    if (ds.length > T.MAX_FARES) { toast(`출장일이 ${ds.length}일이라 ${T.MAX_FARES}줄까지만 만들어요`); }
-    if (t.fares.length > 1 && !await ask('지금 있는 운임 줄을 첫 줄 내용으로 바꿔 쓸까요?', { ok:'바꾸기' })) return;
-    t.fares = ds.slice(0, T.MAX_FARES).map(d => ({ ...p, date: d })); touch(t); renderAll();
+  if ($('#fDays')) $('#fDays').onclick = async () => {
+    const ds = T.dayList(t), d0 = t.fares[0].date || t.start, base = t.fares.filter(f => (f.date || t.start) === d0), n = Math.min(ds.length, Math.floor(T.MAX_FARES / base.length));
+    if (base.length < t.fares.length && !await ask('다른 날짜 항목을 지우고 첫날 항목으로 다시 채울까요?', { ok:'다시 채우기' })) return;
+    t.fares = ds.slice(0, n).flatMap(d => base.map(f => ({ ...f, date: d }))); touch(t); renderAll();
+    if (n < ds.length) toast(`신청서 칸이 ${T.MAX_FARES}줄이라 ${n}일치만 만들었어요`);
   };
   E.querySelectorAll('[data-r]').forEach(x => x.addEventListener('input', () => { const r = t.receipts[+x.dataset.r]; r[x.dataset.rk] = x.dataset.rk === 'amt' ? num(x.value) : x.value; touch(t); softRender(); }));
   E.querySelectorAll('[data-rdel]').forEach(x => x.onclick = async () => { const r = t.receipts[+x.dataset.rdel]; if (!await ask('이 영수증을 지울까요?', { ok:'삭제', danger:true })) return; IDB.del(r.rid).catch(()=>{}); delete imgCache[r.rid]; t.receipts.splice(+x.dataset.rdel, 1); touch(t); renderAll(); });
@@ -631,7 +665,7 @@ $('#btnSettings').onclick = () => {
   const s = D.settings, b = $('#modalBox');
   const F = (k, l, ph = '', type = 'text') => `<div class="fld"><label>${l}</label><input type="${type}" ${type==='number'?'step="any"':''} data-s="${k}" value="${esc(s[k])}" placeholder="${esc(ph)}"></div>`;
   b.innerHTML = `<h3>내 정보 · 여비 기준</h3><div class="muted" style="margin-bottom:10px">이 브라우저에만 저장돼요.</div>
-  ${F('org','소속','예) 충남앵커사업단')}${F('rank','직급','예) 직원')}${F('name','성명','신청인 이름')}${F('origin','기본 출발지','예) 당진시 세한대학교')}${F('pay','기본 지급방법','개인카드 등')}${F('by','기본 교통편','자가용')}${F('kind','기본 운임 구분','통행료')}
+  ${F('org','소속','예) 충남앵커사업단')}${F('rank','직급','예) 직원')}${F('name','성명','신청인 이름')}${F('origin','기본 출발지','예) 당진시 세한대학교')}${F('pay','기본 지급방법','개인카드 등')}
   ${F('mealPer','식비 (1끼, 원)','8000','number')}${F('dailyDay','일비 (1일, 원)','25000','number')}
   ${F('eff_휘발유','연비 휘발유 (km/L)','11.97','number')}${F('eff_경유','연비 경유 (km/L)','12.52','number')}${F('eff_LPG','연비 LPG (km/L)','8.83','number')}
   <div class="muted">식비는 하루 3끼 × 1끼 금액에서 공제 끼니를 빼요. 연비 기본값은 공무원 여비 업무처리기준 값이에요. 기준이 바뀌면 여기서 고치세요.</div>
@@ -641,7 +675,7 @@ $('#btnSettings').onclick = () => {
   $('#modal').classList.add('on');
   $('#sCancel').onclick = () => $('#modal').classList.remove('on');
   $('#sTest').onclick = async () => { const g = k => b.querySelector(`[data-s="${k}"]`).value.trim(), m = $('#sTestMsg'); m.textContent = '확인 중…'; try { await distCall({ op:'ping' }, { distUrl: g('distUrl'), distPass: g('distPass') }); m.textContent = '연결됐어요. 「저장」을 눌러 주세요.'; } catch(e){ m.textContent = e.message; } };
-  $('#sSave').onclick = () => { b.querySelectorAll('[data-s]').forEach(x => { s[x.dataset.s] = x.type === 'number' ? (Number(x.value) || 0) : x.value.trim(); }); save(); $('#modal').classList.remove('on'); renderAll(); toast('저장했어요'); };
+  $('#sSave').onclick = () => { b.querySelectorAll('[data-s]').forEach(x => { s[x.dataset.s] = x.type === 'number' ? (Number(x.value) || 0) : x.value.trim(); }); save(); $('#modal').classList.remove('on'); renderAll(); toast('저장했어요'); autoDist(cur()); };
 };
 
 /* ---------- 유가표 불러오기 ---------- */
@@ -672,7 +706,7 @@ $('#importFile').onchange = e => { const f = e.target.files[0]; e.target.value =
     D.trips.push(...add); D.prices = { ...(d.prices||{}), ...D.prices }; if (d.settings && !D.settings.name) D.settings = { ...DEF, ...d.settings }; save(); renderAll(); toast(`${add.length}건 추가했어요`);
   } catch(err){ toast('여비정산 백업 파일이 아니에요'); } }; r.readAsText(f); };
 
-$('#btnNew').onclick = () => { const t = newTrip(); D.trips.push(t); D.cur = t.id; save(); renderAll(); if (!D.settings.name) setTimeout(() => toast('먼저 「내 정보 · 여비 기준」에서 성명·소속을 넣어 두세요'), 300); };
+$('#btnNew').onclick = () => { const t = newTrip(); D.trips.push(t); D.cur = t.id; touch(t); renderAll(); if (!D.settings.name) setTimeout(() => toast('먼저 「내 정보 · 여비 기준」에서 성명·소속을 넣어 두세요'), 300); };
 
 // 매일 갱신되는 유가표: 저장소 → 같은 폴더 순서로 읽고, 못 읽으면 페이지에 담긴 값을 쓴다
 async function refreshOil(){
@@ -680,6 +714,10 @@ async function refreshOil(){
     try { const r = await fetch(u, { cache:'no-cache' }); if (!r.ok) continue; Object.assign(OIL_BASE, await r.json()); D.trips.forEach(autofill); save(); softRender(); return; } catch(e){}
   }
 }
+$('#editor').addEventListener('focusout', e => {
+  const x = e.target, id = x.dataset && (x.dataset.k === 'place' || ['from','to'].includes(x.dataset.fk)) ? (x.dataset.k || x.dataset.f + x.dataset.fk) : '';
+  if (id) setTimeout(() => { const a = document.activeElement, d = (a && a.dataset) || {}; if ((d.k || d.f + d.fk) !== id) autoDist(cur()); }, 300);
+});
 load();
 D.trips.forEach(autofill);
 refreshOil();
