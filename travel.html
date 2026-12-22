@@ -142,18 +142,24 @@ table.xf td.r{text-align:right;padding-right:14px}
   const num = v => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.-]/g, '')); return isFinite(n) ? n : 0; };
   const has = v => String(v == null ? '' : v).trim() !== '';
   const won = n => (Math.round(n) || 0).toLocaleString('ko-KR');
-  const fareAmt = f => num(f.amt) * (f.round ? 2 : 1);
-  const faresOf = t => (t.fares || []).filter(f => has(f.amt) || has(f.to) || has(f.from) || has(f.kind));
+  // 자가용 연료비 = 여행거리(km) × 유가 ÷ 연비 (공무원 여비 업무처리기준), 원 단위 미만 버림
+  const EFF = { '휘발유': 11.97, '경유': 12.52, 'LPG': 8.83 };
+  const effOf = (f, st) => num((st && st['eff_' + f.fuelType]) || EFF[f.fuelType] || 0);
+  const isFuel = f => f.kind === '유류비' && has(f.km) && has(f.price);
+  const fuelOne = (f, st) => { const e = effOf(f, st); return e ? Math.floor(num(f.km) * num(f.price) / e) : 0; };
+  const oneWay = (f, st) => isFuel(f) ? fuelOne(f, st) : num(f.amt);
+  const fareAmt = (f, st) => oneWay(f, st) * (f.round ? 2 : 1);
+  const faresOf = t => (t.fares || []).filter(f => has(f.amt) || has(f.km) || has(f.to) || has(f.from) || has(f.kind));
   function calc(t, st) {
-    const n = days(t), mealDay = num(st.mealDay), dailyDay = num(st.dailyDay), perMeal = Math.round(mealDay / 3);
+    const n = days(t), perMeal = num(st.mealPer), dailyDay = num(st.dailyDay), meals = n * 3;
     const ded = Math.max(0, Math.floor(num(t.mealDeduct)));
-    const mealAuto = Math.max(0, n * mealDay - ded * perMeal);
+    const mealAuto = Math.max(0, (meals - ded) * perMeal);
     const dailyAuto = Math.round(n * dailyDay * (t.halfDaily ? 0.5 : 1));
     const meal = has(t.mealOver) ? num(t.mealOver) : mealAuto;
     const daily = has(t.dailyOver) ? num(t.dailyOver) : dailyAuto;
     const lodge = num((t.lodge || {}).amt);
-    const fares = faresOf(t).slice(0, MAX_FARES), fare = fares.reduce((a, f) => a + fareAmt(f), 0);
-    return { days: n, perMeal, ded, meal, daily, lodge, fare, fares, mealAuto, dailyAuto, total: meal + daily + lodge + fare };
+    const fares = faresOf(t).slice(0, MAX_FARES), fare = fares.reduce((a, f) => a + fareAmt(f, st), 0);
+    return { days: n, meals, perMeal, ded, meal, daily, lodge, fare, fares, mealAuto, dailyAuto, total: meal + daily + lodge + fare };
   }
   function missing(t, st) {
     const w = [];
@@ -195,7 +201,8 @@ table.xf td.r{text-align:right;padding-right:14px}
       put('D' + row, f.from || st.origin || '');
       put('F' + row, f.to || t.place || '');
       put('J' + row, f.by); put('L' + row, f.kind); put('P' + row, f.pay || st.pay || '');
-      if (has(f.amt)) put('T' + row, f.round ? { f: `${num(f.amt)}*2`, v: fareAmt(f) } : num(f.amt));
+      if (isFuel(f)) { const e = effOf(f, st), fx = `ROUNDDOWN(${num(f.km)}*${num(f.price)}/${e},0)`; put('T' + row, { f: f.round ? `${fx}*2` : fx, v: fareAmt(f, st) }); }
+      else if (has(f.amt)) put('T' + row, f.round ? { f: `${num(f.amt)}*2`, v: fareAmt(f, st) } : num(f.amt));
     });
     put('T19', { f: 'SUM(T13:T18)', v: c.fare });
     put('B21', serial(t.applyDate) || '');
@@ -298,14 +305,15 @@ table.xf td.r{text-align:right;padding-right:14px}
     return out;
   }
 
-  G.TravelCore = { MAX_FARES, calc, missing, buildXlsx, rangeText, shortDate, korDate, days, dayList, won, num, has, fareAmt, faresOf, mmdd, ymd: s => { const a = pd(s); return a ? ymd(a) : ''; } };
+  G.TravelCore = { MAX_FARES, calc, missing, buildXlsx, rangeText, shortDate, korDate, days, dayList, won, num, has, fareAmt, faresOf, EFF, effOf, isFuel, fuelOne, oneWay, mmdd, ymd: s => { const a = pd(s); return a ? ymd(a) : ''; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
 'use strict';
 const T = window.TravelCore;
 const KEY = 'sehan-travel-v1', MAIN_KEY = 'sehan-docs-v1';
-const DEF = { org:'', rank:'', name:'', origin:'', pay:'개인카드 등', by:'자가용', kind:'통행료', mealDay:24000, dailyDay:25000 };
+const DEF = { org:'', rank:'', name:'', origin:'', pay:'개인카드 등', by:'자가용', kind:'통행료', mealPer:8000, dailyDay:25000, eff_휘발유:11.97, eff_경유:12.52, eff_LPG:8.83 };
+const OPINET = 'https://www.opinet.co.kr/searRouteSelect.do';
 let D = { settings:{...DEF}, trips:[], cur:null };
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -315,7 +323,7 @@ function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on
 
 /* ---------- 저장 ---------- */
 function load(){
-  try { const r = localStorage.getItem(KEY); if (r) { const d = JSON.parse(r); D = { settings:{...DEF, ...(d.settings||{})}, trips:d.trips||[], cur:d.cur||null }; } } catch(e){}
+  try { const r = localStorage.getItem(KEY); if (r) { const d = JSON.parse(r); D = { settings:{...DEF, ...(d.settings||{})}, trips:d.trips||[], cur:d.cur||null }; if (d.settings && d.settings.mealDay && !d.settings.mealPer) D.settings.mealPer = Math.round(d.settings.mealDay / 3); delete D.settings.mealDay; } } catch(e){}
   if (!D.settings.org) { // 문서 작성기 「내 정보」의 기관명에서 소속을 가져온다
     try { const m = JSON.parse(localStorage.getItem(MAIN_KEY) || '{}'); const o = ((m.settings||{}).org||'').replace(/^세한대학교\s*/, ''); if (o) D.settings.org = o; } catch(e){}
   }
@@ -377,11 +385,11 @@ function renderEditor(){
     <div class="fld"><label>신청일</label><input type="date" data-k="applyDate" value="${esc(t.applyDate)}"></div>
   </div>
   <div class="card">
-    <h2>식비 · 일비 <span class="muted">${c.days}일 기준 자동 계산</span></h2>
-    <div class="fld"><label>식사 공제 횟수</label><div class="row"><input type="number" min="0" step="1" data-k="mealDeduct" value="${esc(t.mealDeduct)}" style="width:90px"><span class="muted">주최 측이 식사를 줬다면 그 끼니 수 (1끼당 ${T.won(c.perMeal)}원 공제)</span></div></div>
+    <h2>식비 · 일비 <span class="muted">${c.days}일 · ${c.meals}끼 기준 자동 계산</span></h2>
+    <div class="fld"><label>식사 공제 횟수</label><div class="row"><input type="number" min="0" step="1" data-k="mealDeduct" value="${esc(t.mealDeduct)}" style="width:90px"><span class="muted">내부 예산(회의비 등)으로 식사가 따로 잡혔거나 주최 측이 제공한 끼니 수 (1끼당 ${T.won(c.perMeal)}원 빠짐)</span></div></div>
     <div class="fld"><label>일비 감액</label><label class="row" style="font-size:13px"><input type="checkbox" data-k="halfDaily" ${t.halfDaily?'checked':''}> 관용차량 이용 등으로 일비 1/2 지급</label></div>
     <div class="fld"><label>직접 입력</label><div class="two"><input type="text" inputmode="numeric" data-k="mealOver" value="${esc(t.mealOver)}" placeholder="식비 (자동 ${T.won(c.mealAuto)})"><input type="text" inputmode="numeric" data-k="dailyOver" value="${esc(t.dailyOver)}" placeholder="일비 (자동 ${T.won(c.dailyAuto)})"></div></div>
-    <div class="muted">기준: 식비 1일 ${T.won(st.mealDay)}원, 일비 1일 ${T.won(st.dailyDay)}원 (「내 정보 · 여비 기준」에서 바꿀 수 있어요). 직접 입력 칸은 비워 두면 자동 금액이 들어가요.</div>
+    <div class="muted">기준: 식비 1끼 ${T.won(st.mealPer)}원 (하루 3끼), 일비 1일 ${T.won(st.dailyDay)}원 (「내 정보 · 여비 기준」에서 바꿀 수 있어요). 직접 입력 칸은 비워 두면 자동 금액이 들어가요.</div>
   </div>
   <div class="card">
     <h2>숙박비 <span class="muted">숙박이 없으면 비워 두세요</span></h2>
@@ -397,23 +405,30 @@ function renderEditor(){
       <td><input type="text" list="dlBy" data-f="${i}" data-fk="by" value="${esc(f.by)}"></td>
       <td><input type="text" list="dlKind" data-f="${i}" data-fk="kind" value="${esc(f.kind)}"></td>
       <td><input type="text" data-f="${i}" data-fk="pay" value="${esc(f.pay)}" placeholder="${esc(st.pay)}"></td>
-      <td><input type="text" inputmode="numeric" data-f="${i}" data-fk="amt" value="${esc(f.amt)}" placeholder="0"></td>
+      <td>${f.kind === '유류비' ? `<input type="text" readonly tabindex="-1" style="background:#f3f5f8" value="${T.isFuel(f) ? T.won(T.oneWay(f, st)) : ''}" placeholder="아래 입력" title="거리 × 유가 ÷ 연비">` : `<input type="text" inputmode="numeric" data-f="${i}" data-fk="amt" value="${esc(f.amt)}" placeholder="0">`}</td>
       <td style="text-align:center"><input type="checkbox" data-f="${i}" data-fk="round" ${f.round?'checked':''}></td>
-      <td><button class="btn sm danger" data-fdel="${i}" title="줄 삭제">×</button></td></tr>`).join('')}
+      <td><button class="btn sm danger" data-fdel="${i}" title="줄 삭제">×</button></td></tr>${f.kind === '유류비' ? `<tr><td></td><td colspan="8" style="padding-bottom:8px"><div class="row" style="gap:6px;font-size:12.5px;background:#f6f8fb;border-radius:7px;padding:5px 8px">
+        <span class="muted">편도 거리</span><input type="text" inputmode="decimal" data-f="${i}" data-fk="km" value="${esc(f.km)}" placeholder="km" style="width:70px">
+        <select data-f="${i}" data-fk="fuelType" style="width:84px">${['휘발유','경유','LPG'].map(x => `<option ${(f.fuelType||'휘발유')===x?'selected':''}>${x}</option>`).join('')}</select>
+        <span class="muted">당일 유가</span><input type="text" inputmode="numeric" data-f="${i}" data-fk="price" value="${esc(f.price)}" placeholder="원/L" style="width:76px">
+        <span class="muted">연비 ${T.effOf({ fuelType: f.fuelType || '휘발유' }, st)}km/L</span>
+        <a class="btn sm" href="${OPINET}" target="_blank" rel="noopener" title="출발지·도착지를 넣어 거리와 그날 유가 확인">오피넷 열기</a>
+        <span class="muted">${T.isFuel(f) ? `${f.km} × ${T.won(T.num(f.price))} ÷ ${T.effOf({ fuelType: f.fuelType || '휘발유' }, st)} = ${T.won(T.oneWay(f, st))}원${f.round ? ` × 2 = ${T.won(T.fareAmt(f, st))}원` : ''}` : ''}</span></div></td></tr>` : ''}`).join('')}
     </tbody></table>
     <datalist id="dlBy">${BY.map(x => `<option value="${x}">`).join('')}</datalist><datalist id="dlKind">${KIND.map(x => `<option value="${x}">`).join('')}</datalist>
-    <div class="row" style="margin-top:8px"><button class="add" id="fAdd">+ 운임 줄 추가</button><button class="add" id="fDays" title="첫 줄 내용을 출장 기간의 날마다 한 줄씩 복사">출장일마다 첫 줄 복사</button><span class="grow"></span><span class="muted">출발지·도착지·지급방법을 비우면 회색 글자 값이 들어가요</span></div>
+    <div class="row" style="margin-top:8px"><button class="add" id="fAdd">+ 운임 줄 추가</button><button class="add" id="fFuel" title="자가용 유류비: 오피넷 거리·유가 × 공무원 기준 연비">+ 유류비 줄 추가</button><button class="add" id="fDays" title="첫 줄 내용을 출장 기간의 날마다 한 줄씩 복사">출장일마다 첫 줄 복사</button><span class="grow"></span><span class="muted">출발지·도착지·지급방법을 비우면 회색 글자 값이 들어가요</span></div>
+    <div class="muted" style="margin-top:6px">유류비 = 편도 거리 × 출장 시작일 유가 ÷ 공무원 기준 연비 (원 미만 버림), 왕복이면 × 2. 거리와 유가는 「오피넷 열기」에서 출발지·도착지를 넣어 확인하세요.</div>
   </div>
   <div class="card">
     <h2>증빙자료 (영수증) <span class="muted">사진 1장 = 증빙자료 1쪽</span></h2>
     <div class="rcpts" id="rcpts">${(t.receipts||[]).map((r, i) => `<div class="rc"><div class="ph" data-ph="${r.rid}">불러오는 중…</div><input type="text" list="dlRc" data-r="${i}" data-rk="kind" value="${esc(r.kind)}" placeholder="구분 (예: 하이패스)"><input type="text" inputmode="numeric" data-r="${i}" data-rk="amt" value="${esc(r.amt)}" placeholder="금액"><button class="btn sm danger" data-rdel="${i}">삭제</button></div>`).join('')}</div>
-    <datalist id="dlRc"><option value="하이패스"><option value="주유 영수증"><option value="통행료 영수증"><option value="주차 영수증"><option value="승차권"><option value="숙박 영수증"></datalist>
+    <datalist id="dlRc"><option value="하이패스"><option value="주유 영수증"><option value="유류비 경로(오피넷)"><option value="통행료 영수증"><option value="주차 영수증"><option value="승차권"><option value="숙박 영수증"></datalist>
     <div class="row" style="margin-top:8px"><button class="add" id="rAdd">+ 영수증 사진 넣기</button><span class="muted">사진은 이 브라우저에만 저장돼요 (백업 파일·다른 PC엔 안 따라가요)</span></div>
   </div>
   <div class="card">
     <h2>합계</h2>
     <div class="calc">
-      <span>식비(A)</span><span class="muted">${c.days}일 × ${T.won(st.mealDay)}${c.ded ? ` − ${c.ded}끼 × ${T.won(c.perMeal)}` : ''}${T.has(t.mealOver) ? ' → 직접 입력' : ''}</span><b>${T.won(c.meal)}원</b>
+      <span>식비(A)</span><span class="muted">(${c.meals}끼${c.ded ? ` − 공제 ${c.ded}끼` : ''}) × ${T.won(c.perMeal)}${T.has(t.mealOver) ? ' → 직접 입력' : ''}</span><b>${T.won(c.meal)}원</b>
       <span>일비(B)</span><span class="muted">${c.days}일 × ${T.won(st.dailyDay)}${t.halfDaily ? ' × 1/2' : ''}${T.has(t.dailyOver) ? ' → 직접 입력' : ''}</span><b>${T.won(c.daily)}원</b>
       <span>숙박비(C)</span><span></span><b>${T.won(c.lodge)}원</b>
       <span>운임(D)</span><span class="muted">${c.fares.length}줄</span><b>${T.won(c.fare)}원</b>
@@ -438,8 +453,12 @@ function bindEditor(t){
   }));
   E.querySelectorAll('[data-l]').forEach(x => x.addEventListener(x.type === 'date' ? 'change' : 'input', () => { t.lodge[x.dataset.l] = x.dataset.l === 'amt' ? num(x.value) : x.value; touch(t); x.type === 'date' ? renderAll() : softRender(); }));
   E.querySelectorAll('[data-f]').forEach(x => x.addEventListener(x.type === 'checkbox' || x.type === 'date' ? 'change' : 'input', () => {
-    const f = t.fares[+x.dataset.f], k = x.dataset.fk; f[k] = x.type === 'checkbox' ? x.checked : (k === 'amt' ? num(x.value) : x.value); touch(t); x.type === 'text' ? softRender() : renderAll();
+    const f = t.fares[+x.dataset.f], k = x.dataset.fk; f[k] = x.type === 'checkbox' ? x.checked : (k === 'amt' || k === 'price' ? num(x.value) : k === 'km' ? x.value.replace(/[^0-9.]/g, '') : x.value); touch(t); x.type === 'text' ? softRender() : renderAll();
   }));
+  $('#fFuel').onclick = () => {
+    if ((t.fares||[]).length >= T.MAX_FARES) { toast(`양식에는 운임 ${T.MAX_FARES}줄까지 들어가요`); return; }
+    const p = t.fares[0] || {}; t.fares.push({ date: p.date || t.start, from: p.from || '', to: p.to || '', by: '자가용', kind: '유류비', pay: p.pay || '', amt: '', km: '', fuelType: '휘발유', price: '', round: true }); touch(t); renderAll();
+  };
   E.querySelectorAll('[data-fdel]').forEach(x => x.onclick = () => { t.fares.splice(+x.dataset.fdel, 1); touch(t); renderAll(); });
   $('#fAdd').onclick = () => {
     if ((t.fares||[]).length >= T.MAX_FARES) { toast(`양식에는 운임 ${T.MAX_FARES}줄까지 들어가요`); return; }
@@ -473,7 +492,7 @@ function travelHTML(t, st){
   const fr = [];
   for (let i = 0; i < T.MAX_FARES; i++) {
     const f = c.fares[i];
-    fr.push(`<tr>${i === 0 ? '' : ''}${td(f ? v(T.shortDate(f.date || t.start)) : '')}${td(f ? v(f.from || st.origin) : '', 2)}${td(f ? v(f.to || t.place) : '', 4)}${td(f ? v(f.by) : '', 2)}${td(f ? v(f.kind) : '', 4)}${td(f ? v(f.pay || st.pay) : '', 4)}${td(f && T.has(f.amt) ? w(T.fareAmt(f)) : '')}</tr>`);
+    fr.push(`<tr>${i === 0 ? '' : ''}${td(f ? v(T.shortDate(f.date || t.start)) : '')}${td(f ? v(f.from || st.origin) : '', 2)}${td(f ? v(f.to || t.place) : '', 4)}${td(f ? v(f.by) : '', 2)}${td(f ? v(f.kind) : '', 4)}${td(f ? v(f.pay || st.pay) : '', 4)}${td(f && (T.has(f.amt) || T.isFuel(f)) ? w(T.fareAmt(f, st)) : '')}</tr>`);
   }
   return `<div class="sheet"><table class="xf"><colgroup><col style="width:7%"><col style="width:7.5%">${'<col>'.repeat(16)}<col style="width:7.5%"></colgroup>
   <tr>${td('여비 정산 신청서', 19, 'title')}</tr>
@@ -536,11 +555,12 @@ $('#btnPrint').onclick = () => window.print();
 /* ---------- 설정 ---------- */
 $('#btnSettings').onclick = () => {
   const s = D.settings, b = $('#modalBox');
-  const F = (k, l, ph = '', type = 'text') => `<div class="fld"><label>${l}</label><input type="${type}" data-s="${k}" value="${esc(s[k])}" placeholder="${esc(ph)}"></div>`;
+  const F = (k, l, ph = '', type = 'text') => `<div class="fld"><label>${l}</label><input type="${type}" ${type==='number'?'step="any"':''} data-s="${k}" value="${esc(s[k])}" placeholder="${esc(ph)}"></div>`;
   b.innerHTML = `<h3>내 정보 · 여비 기준</h3><div class="muted" style="margin-bottom:10px">이 브라우저에만 저장돼요.</div>
   ${F('org','소속','예) 충남앵커사업단')}${F('rank','직급','예) 직원')}${F('name','성명','신청인 이름')}${F('origin','기본 출발지','예) 당진시 세한대학교')}${F('pay','기본 지급방법','개인카드 등')}${F('by','기본 교통편','자가용')}${F('kind','기본 운임 구분','통행료')}
-  ${F('mealDay','식비 (1일, 원)','24000','number')}${F('dailyDay','일비 (1일, 원)','25000','number')}
-  <div class="muted">식사 공제는 1끼당 식비 1일 금액의 1/3로 계산해요. 기준 금액이 바뀌면 여기서 고치세요.</div>
+  ${F('mealPer','식비 (1끼, 원)','8000','number')}${F('dailyDay','일비 (1일, 원)','25000','number')}
+  ${F('eff_휘발유','연비 휘발유 (km/L)','11.97','number')}${F('eff_경유','연비 경유 (km/L)','12.52','number')}${F('eff_LPG','연비 LPG (km/L)','8.83','number')}
+  <div class="muted">식비는 하루 3끼 × 1끼 금액에서 공제 끼니를 빼요. 연비 기본값은 공무원 여비 업무처리기준 값이에요. 기준이 바뀌면 여기서 고치세요.</div>
   <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="sCancel">닫기</button><button class="btn primary" id="sSave">저장</button></div>`;
   $('#modal').classList.add('on');
   $('#sCancel').onclick = () => $('#modal').classList.remove('on');
