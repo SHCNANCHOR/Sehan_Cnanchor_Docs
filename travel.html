@@ -161,12 +161,37 @@ table.xf td.r{text-align:right;padding-right:14px}
     const fares = faresOf(t).slice(0, MAX_FARES), fare = fares.reduce((a, f) => a + fareAmt(f, st), 0);
     return { days: n, meals, perMeal, ded, meal, daily, lodge, fare, fares, mealAuto, dailyAuto, total: meal + daily + lodge + fare };
   }
+  /* ---------- 유가표 (오피넷 「제품별 평균판매가격」 일간 표를 CSV·복사로 가져옴) ---------- */
+  function csvCells(l) {
+    if (l.includes('\t')) return l.split('\t').map(x => x.trim().replace(/^"|"$/g, ''));
+    return (l.match(/("([^"]|"")*"|[^,]*)(,|$)/g) || []).map(x => x.replace(/,$/, '').trim().replace(/^"|"$/g, ''));
+  }
+  // → { 'YYYY-MM-DD': [휘발유, 경유] }
+  function parseOil(text) {
+    const out = {}; let gi = -1, di = -1;
+    String(text || '').split(/\r?\n/).forEach(l => {
+      const c = csvCells(l);
+      const g = c.findIndex(x => /^보통\s*휘발유/.test(x)), d = c.findIndex(x => /경유/.test(x));
+      if (g > 0 && d > 0) { gi = g; di = d; return; }
+      const m = /^(\d{4})\s*[년.\/-]\s*(\d{1,2})\s*[월.\/-]\s*(\d{1,2})\s*[일.]?$/.exec(c[0] || '');
+      if (!m) return;
+      const at = i => { const n = num(c[i]); return n > 300 && n < 9999 ? n : null; };
+      // 머리글이 없으면 오피넷 기본 순서(고급휘발유·보통휘발유·경유·등유)일 때만 읽는다
+      if (gi < 0 && c.filter(x => x !== '').length !== 5) return;
+      const a = at(gi < 0 ? 2 : gi), b = at(di < 0 ? 3 : di);
+      if (a || b) out[`${m[1]}-${p2(+m[2])}-${p2(+m[3])}`] = [a, b];
+    });
+    return out;
+  }
+  const oilPrice = (tbl, date, type) => { const r = (tbl || {})[date], i = { '휘발유': 0, '경유': 1 }[type]; return r && i != null && r[i] ? r[i] : null; };
+
   function missing(t, st) {
     const w = [];
     if (!t.start) w.push('출장 시작일');
     if (!has(t.place)) w.push('출장지');
     if (!has(st.name)) w.push('성명(내 정보)');
     if (!has(st.org)) w.push('소속(내 정보)');
+    if (faresOf(t).some(f => f.kind === '유류비' && !isFuel(f))) w.push('유류비 줄의 거리·유가');
     if (faresOf(t).length > MAX_FARES) w.push(`운임은 ${MAX_FARES}줄까지만 양식에 들어가요`);
     if (t.end && t.start && t.end < t.start) w.push('종료일이 시작일보다 빨라요');
     return w;
@@ -305,7 +330,7 @@ table.xf td.r{text-align:right;padding-right:14px}
     return out;
   }
 
-  G.TravelCore = { MAX_FARES, calc, missing, buildXlsx, rangeText, shortDate, korDate, days, dayList, won, num, has, fareAmt, faresOf, EFF, effOf, isFuel, fuelOne, oneWay, mmdd, ymd: s => { const a = pd(s); return a ? ymd(a) : ''; } };
+  G.TravelCore = { MAX_FARES, calc, missing, buildXlsx, rangeText, shortDate, korDate, days, dayList, won, num, has, fareAmt, faresOf, EFF, effOf, isFuel, fuelOne, oneWay, parseOil, oilPrice, mmdd, ymd: s => { const a = pd(s); return a ? ymd(a) : ''; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
@@ -314,7 +339,7 @@ const T = window.TravelCore;
 const KEY = 'sehan-travel-v1', MAIN_KEY = 'sehan-docs-v1';
 const DEF = { org:'', rank:'', name:'', origin:'', pay:'개인카드 등', by:'자가용', kind:'통행료', mealPer:8000, dailyDay:25000, eff_휘발유:11.97, eff_경유:12.52, eff_LPG:8.83 };
 const OPINET = 'https://www.opinet.co.kr/searRouteSelect.do';
-let D = { settings:{...DEF}, trips:[], cur:null };
+let D = { settings:{...DEF}, trips:[], cur:null, prices:{} };
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -323,7 +348,7 @@ function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on
 
 /* ---------- 저장 ---------- */
 function load(){
-  try { const r = localStorage.getItem(KEY); if (r) { const d = JSON.parse(r); D = { settings:{...DEF, ...(d.settings||{})}, trips:d.trips||[], cur:d.cur||null }; if (d.settings && d.settings.mealDay && !d.settings.mealPer) D.settings.mealPer = Math.round(d.settings.mealDay / 3); delete D.settings.mealDay; } } catch(e){}
+  try { const r = localStorage.getItem(KEY); if (r) { const d = JSON.parse(r); D = { settings:{...DEF, ...(d.settings||{})}, trips:d.trips||[], cur:d.cur||null, prices:d.prices||{} }; if (d.settings && d.settings.mealDay && !d.settings.mealPer) D.settings.mealPer = Math.round(d.settings.mealDay / 3); delete D.settings.mealDay; } } catch(e){}
   if (!D.settings.org) { // 문서 작성기 「내 정보」의 기관명에서 소속을 가져온다
     try { const m = JSON.parse(localStorage.getItem(MAIN_KEY) || '{}'); const o = ((m.settings||{}).org||'').replace(/^세한대학교\s*/, ''); if (o) D.settings.org = o; } catch(e){}
   }
@@ -351,7 +376,28 @@ function newTrip(){
   return { id: uid(), start: d, end: d, place: '', purpose: '', mealDeduct: 0, halfDaily: false, mealOver: '', dailyOver: '', lodge: { start: '', end: '', amt: '' }, applyDate: d,
     fares: [{ date: d, from: '', to: '', by: s.by, kind: s.kind, pay: '', amt: '', round: true }], receipts: [], updated: Date.now() };
 }
-function touch(t){ t.updated = Date.now(); save(); }
+function touch(t){ t.updated = Date.now(); autofill(t); save(); }
+
+/* ---------- 유류비 자동 채움 ----------
+   유가: 출장 시작일의 전국 평균가를 유가표에서 / 거리: 같은 구간을 넣은 적이 있으면 그 값.
+   직접 고친 칸은 건드리지 않고, 비우면 다시 자동으로 채운다. */
+const OIL_BASE = window.OIL_BASE || {};
+const oilOf = (d, type) => T.oilPrice(D.prices, d, type) || T.oilPrice(OIL_BASE, d, type);
+const routeKey = (t, f) => { const n = x => String(x||'').replace(/\s+/g, ''), a = n(f.from || D.settings.origin), b = n(f.to || t.place); return a && b ? [a, b].sort().join('|') : ''; };
+function knownKm(key, self){
+  for (const t of D.trips.slice().sort((a, b) => (b.updated||0) - (a.updated||0))) for (const f of (t.fares||[])) if (f !== self && f.kind === '유류비' && f.km && !f.kmAuto && routeKey(t, f) === key) return f.km;
+  return '';
+}
+function autofill(t){
+  (t.fares||[]).forEach(f => {
+    if (f.kind !== '유류비') return;
+    f.fuelType = f.fuelType || '휘발유';
+    if (!f.price || f.priceAuto) { const p = oilOf(t.start, f.fuelType); f.price = p ? String(p) : ''; f.priceAuto = !!p; }
+    const key = routeKey(t, f);
+    if (!f.km || (f.kmAuto && f.kmAuto !== key)) { const k = key ? knownKm(key, f) : ''; f.km = k; f.kmAuto = k ? key : ''; }
+  });
+}
+function oilRange(){ const ds = [...new Set([...Object.keys(OIL_BASE), ...Object.keys(D.prices)])].sort(); return ds.length ? `${ds[0].replace(/-/g, '.')} ~ ${ds[ds.length-1].replace(/-/g, '.')}` : ''; }
 
 /* ---------- 목록 ---------- */
 const checked = new Set();
@@ -408,16 +454,17 @@ function renderEditor(){
       <td>${f.kind === '유류비' ? `<input type="text" readonly tabindex="-1" style="background:#f3f5f8" value="${T.isFuel(f) ? T.won(T.oneWay(f, st)) : ''}" placeholder="아래 입력" title="거리 × 유가 ÷ 연비">` : `<input type="text" inputmode="numeric" data-f="${i}" data-fk="amt" value="${esc(f.amt)}" placeholder="0">`}</td>
       <td style="text-align:center"><input type="checkbox" data-f="${i}" data-fk="round" ${f.round?'checked':''}></td>
       <td><button class="btn sm danger" data-fdel="${i}" title="줄 삭제">×</button></td></tr>${f.kind === '유류비' ? `<tr><td></td><td colspan="8" style="padding-bottom:8px"><div class="row" style="gap:6px;font-size:12.5px;background:#f6f8fb;border-radius:7px;padding:5px 8px">
-        <span class="muted">편도 거리</span><input type="text" inputmode="decimal" data-f="${i}" data-fk="km" value="${esc(f.km)}" placeholder="km" style="width:70px">
+        <span class="muted">편도 거리</span><input type="text" inputmode="decimal" data-f="${i}" data-fk="km" value="${esc(f.km)}" placeholder="km" style="width:70px">${f.kmAuto ? '<span class="muted">지난 출장 값</span>' : ''}
         <select data-f="${i}" data-fk="fuelType" style="width:84px">${['휘발유','경유','LPG'].map(x => `<option ${(f.fuelType||'휘발유')===x?'selected':''}>${x}</option>`).join('')}</select>
-        <span class="muted">당일 유가</span><input type="text" inputmode="numeric" data-f="${i}" data-fk="price" value="${esc(f.price)}" placeholder="원/L" style="width:76px">
+        <span class="muted">출장일 유가</span><input type="text" inputmode="numeric" data-f="${i}" data-fk="price" value="${esc(f.price)}" placeholder="원/L" style="width:76px">${f.priceAuto ? '<span class="muted">자동</span>' : ''}
         <span class="muted">연비 ${T.effOf({ fuelType: f.fuelType || '휘발유' }, st)}km/L</span>
         <a class="btn sm" href="${OPINET}" target="_blank" rel="noopener" title="출발지·도착지를 넣어 거리와 그날 유가 확인">오피넷 열기</a>
-        <span class="muted">${T.isFuel(f) ? `${f.km} × ${T.won(T.num(f.price))} ÷ ${T.effOf({ fuelType: f.fuelType || '휘발유' }, st)} = ${T.won(T.oneWay(f, st))}원${f.round ? ` × 2 = ${T.won(T.fareAmt(f, st))}원` : ''}` : ''}</span></div></td></tr>` : ''}`).join('')}
+        <span class="muted">${T.isFuel(f) ? `${f.km} × ${T.num(f.price).toLocaleString('ko-KR')} ÷ ${T.effOf({ fuelType: f.fuelType || '휘발유' }, st)} = ${T.won(T.oneWay(f, st))}원${f.round ? ` × 2 = ${T.won(T.fareAmt(f, st))}원` : ''}` : ''}</span></div></td></tr>` : ''}`).join('')}
     </tbody></table>
     <datalist id="dlBy">${BY.map(x => `<option value="${x}">`).join('')}</datalist><datalist id="dlKind">${KIND.map(x => `<option value="${x}">`).join('')}</datalist>
     <div class="row" style="margin-top:8px"><button class="add" id="fAdd">+ 운임 줄 추가</button><button class="add" id="fFuel" title="자가용 유류비: 오피넷 거리·유가 × 공무원 기준 연비">+ 유류비 줄 추가</button><button class="add" id="fDays" title="첫 줄 내용을 출장 기간의 날마다 한 줄씩 복사">출장일마다 첫 줄 복사</button><span class="grow"></span><span class="muted">출발지·도착지·지급방법을 비우면 회색 글자 값이 들어가요</span></div>
-    <div class="muted" style="margin-top:6px">유류비 = 편도 거리 × 출장 시작일 유가 ÷ 공무원 기준 연비 (원 미만 버림), 왕복이면 × 2. 거리와 유가는 「오피넷 열기」에서 출발지·도착지를 넣어 확인하세요.</div>
+    <div class="muted" style="margin-top:6px">유류비 = 편도 거리 × 출장 시작일 유가 ÷ 공무원 기준 연비 (원 미만 버림), 왕복이면 × 2. 유가표를 불러오면 유가가, 한 번 갔던 구간이면 거리가 자동으로 들어가요.</div>
+    <div class="row" style="margin-top:8px"><button class="add" id="btnOil">유가표 불러오기</button><span class="muted">${oilRange() ? `유가표 ${oilRange()}` : '아직 유가표가 없어요'}</span></div>
   </div>
   <div class="card">
     <h2>증빙자료 (영수증) <span class="muted">사진 1장 = 증빙자료 1쪽</span></h2>
@@ -453,8 +500,9 @@ function bindEditor(t){
   }));
   E.querySelectorAll('[data-l]').forEach(x => x.addEventListener(x.type === 'date' ? 'change' : 'input', () => { t.lodge[x.dataset.l] = x.dataset.l === 'amt' ? num(x.value) : x.value; touch(t); x.type === 'date' ? renderAll() : softRender(); }));
   E.querySelectorAll('[data-f]').forEach(x => x.addEventListener(x.type === 'checkbox' || x.type === 'date' ? 'change' : 'input', () => {
-    const f = t.fares[+x.dataset.f], k = x.dataset.fk; f[k] = x.type === 'checkbox' ? x.checked : (k === 'amt' || k === 'price' ? num(x.value) : k === 'km' ? x.value.replace(/[^0-9.]/g, '') : x.value); touch(t); x.type === 'text' ? softRender() : renderAll();
+    const f = t.fares[+x.dataset.f], k = x.dataset.fk; f[k] = x.type === 'checkbox' ? x.checked : (k === 'amt' ? num(x.value) : k === 'km' || k === 'price' ? x.value.replace(/[^0-9.]/g, '') : x.value); if (k === 'km') f.kmAuto = ''; if (k === 'price') f.priceAuto = false; touch(t); x.type === 'text' ? softRender() : renderAll();
   }));
+  $('#btnOil').onclick = oilModal;
   $('#fFuel').onclick = () => {
     if ((t.fares||[]).length >= T.MAX_FARES) { toast(`양식에는 운임 ${T.MAX_FARES}줄까지 들어가요`); return; }
     const p = t.fares[0] || {}; t.fares.push({ date: p.date || t.start, from: p.from || '', to: p.to || '', by: '자가용', kind: '유류비', pay: p.pay || '', amt: '', km: '', fuelType: '휘발유', price: '', round: true }); touch(t); renderAll();
@@ -567,6 +615,24 @@ $('#btnSettings').onclick = () => {
   $('#sSave').onclick = () => { b.querySelectorAll('[data-s]').forEach(x => { s[x.dataset.s] = x.type === 'number' ? (Number(x.value) || 0) : x.value.trim(); }); save(); $('#modal').classList.remove('on'); renderAll(); toast('저장했어요'); };
 };
 
+/* ---------- 유가표 불러오기 ---------- */
+const OIL_PAGE = 'https://www.opinet.co.kr/user/dopospdrg/dopOsPdrgSelect.do';
+function oilModal(){
+  const b = $('#modalBox');
+  b.innerHTML = `<h3>유가표 불러오기</h3><div style="line-height:1.7;font-size:13px">1. <a href="${OIL_PAGE}" target="_blank" rel="noopener">오피넷 제품별 평균판매가격</a>을 열어요.<br>2. 「일간」을 고르고 필요한 기간(예: 올해 1월 1일부터 오늘까지)을 조회해요.<br>3. 「CSV저장」으로 받은 파일을 고르거나, 표를 복사해 아래에 붙여넣어요.</div>
+  <input type="file" id="oilFile" accept=".csv,.txt" style="margin:10px 0"><textarea id="oilText" rows="7" placeholder="표를 여기에 붙여넣기"></textarea>
+  <div class="muted">전국 평균 가격이에요. LPG는 이 표에 없어 직접 넣어야 해요.</div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="oCancel">닫기</button><button class="btn primary" id="oOk">불러오기</button></div>`;
+  $('#modal').classList.add('on');
+  $('#oCancel').onclick = () => $('#modal').classList.remove('on');
+  $('#oilFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; const u = await f.arrayBuffer(); let x; try { x = new TextDecoder('utf-8', { fatal:true }).decode(u); } catch(_) { x = new TextDecoder('euc-kr').decode(u); } $('#oilText').value = x.replace(/^\uFEFF/, ''); };
+  $('#oOk').onclick = () => {
+    const got = T.parseOil($('#oilText').value), n = Object.keys(got).length;
+    if (!n) { toast('날짜별 유가를 찾지 못했어요. 「일간」으로 조회한 표인지 확인해 주세요'); return; }
+    Object.assign(D.prices, got); D.trips.forEach(autofill); save(); $('#modal').classList.remove('on'); renderAll(); toast(`${n}일치 유가를 저장했어요`);
+  };
+}
+
 /* ---------- 백업 ---------- */
 $('#btnExport').onclick = () => { const b = new Blob([JSON.stringify({ kind:'sehan-travel', v:1, ...D }, null, 1)], { type:'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `여비정산_백업_${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); };
 $('#btnImport').onclick = () => $('#importFile').click();
@@ -574,7 +640,7 @@ $('#importFile').onchange = e => { const f = e.target.files[0]; e.target.value =
   try { const d = JSON.parse(r.result); if (!Array.isArray(d.trips)) throw 0;
     const ids = new Set(D.trips.map(t => t.id)), add = d.trips.filter(t => !ids.has(t.id));
     if (!await ask(`백업에서 출장 ${add.length}건을 추가할까요? (이미 있는 건은 그대로 둬요)`, { ok:'추가' })) return;
-    D.trips.push(...add); if (d.settings && !D.settings.name) D.settings = { ...DEF, ...d.settings }; save(); renderAll(); toast(`${add.length}건 추가했어요`);
+    D.trips.push(...add); D.prices = { ...(d.prices||{}), ...D.prices }; if (d.settings && !D.settings.name) D.settings = { ...DEF, ...d.settings }; save(); renderAll(); toast(`${add.length}건 추가했어요`);
   } catch(err){ toast('여비정산 백업 파일이 아니에요'); } }; r.readAsText(f); };
 
 $('#btnNew').onclick = () => { const t = newTrip(); D.trips.push(t); D.cur = t.id; save(); renderAll(); if (!D.settings.name) setTimeout(() => toast('먼저 「내 정보 · 여비 기준」에서 성명·소속을 넣어 두세요'), 300); };
