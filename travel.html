@@ -338,7 +338,7 @@ table.xf td.r{text-align:right;padding-right:14px}
 'use strict';
 const T = window.TravelCore;
 const KEY = 'sehan-travel-v1', MAIN_KEY = 'sehan-docs-v1';
-const DEF = { org:'', rank:'', name:'', origin:'', pay:'개인카드 등', by:'자가용', kind:'통행료', mealPer:8000, dailyDay:25000, eff_휘발유:11.97, eff_경유:12.52, eff_LPG:8.83 };
+const DEF = { org:'', rank:'', name:'', origin:'', pay:'개인카드 등', by:'자가용', kind:'통행료', mealPer:8000, dailyDay:25000, eff_휘발유:11.97, eff_경유:12.52, eff_LPG:8.83, distUrl:'', distPass:'' };
 const OPINET = 'https://www.opinet.co.kr/searRouteSelect.do';
 let D = { settings:{...DEF}, trips:[], cur:null, prices:{} };
 const $ = s => document.querySelector(s);
@@ -386,7 +386,7 @@ const OIL_BASE = window.OIL_BASE || {};
 const oilOf = (d, type) => T.oilPrice(D.prices, d, type) || T.oilPrice(OIL_BASE, d, type);
 const routeKey = (t, f) => { const n = x => String(x||'').replace(/\s+/g, ''), a = n(f.from || D.settings.origin), b = n(f.to || t.place); return a && b ? [a, b].sort().join('|') : ''; };
 function knownKm(key, self){
-  for (const t of D.trips.slice().sort((a, b) => (b.updated||0) - (a.updated||0))) for (const f of (t.fares||[])) if (f !== self && f.kind === '유류비' && f.km && !f.kmAuto && routeKey(t, f) === key) return f.km;
+  for (const t of D.trips.slice().sort((a, b) => (b.updated||0) - (a.updated||0))) for (const f of (t.fares||[])) if (f !== self && f.kind === '유류비' && f.km && !f.kmAuto && !f.kmApi && routeKey(t, f) === key) return f.km;
   return '';
 }
 function autofill(t){
@@ -395,8 +395,30 @@ function autofill(t){
     f.fuelType = f.fuelType || '휘발유';
     if (!f.price || f.priceAuto) { const p = oilOf(t.start, f.fuelType); f.price = p ? String(p) : ''; f.priceAuto = !!p; }
     const key = routeKey(t, f);
+    if (f.kmApi && f.kmApi !== key) { f.km = ''; f.kmApi = ''; }
     if (!f.km || (f.kmAuto && f.kmAuto !== key)) { const k = key ? knownKm(key, f) : ''; f.km = k; f.kmAuto = k ? key : ''; }
   });
+}
+/* ---------- 거리 찾기 (카카오 길찾기 → 앱스 스크립트) ----------
+   카카오 정책상 결과를 모아 두고 다시 쓰지 않는다. 그 출장의 거리 칸에만 넣고, 다른 출장은 새로 찾는다. */
+const distInfo = new WeakMap();
+async function distCall(body, st = D.settings){
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(st.distUrl)) throw new Error('거리 찾기 주소는 https://script.google.com/macros/s/…/exec 모양이어야 해요');
+  let r; try { r = await (await fetch(st.distUrl, { method:'POST', body: JSON.stringify({ pass: st.distPass, ...body }) })).json(); } catch(e){ throw new Error('거리 찾기에 연결하지 못했어요. 주소와 배포 권한(모든 사용자)을 확인해 주세요'); }
+  if (!r.ok) throw new Error(r.error || '거리를 찾지 못했어요');
+  return r;
+}
+async function findDist(t, f){
+  const from = (f.from || D.settings.origin || '').trim(), to = (f.to || t.place || '').trim(), key = routeKey(t, f);
+  if (!from || !to) { toast('출발지와 도착지를 먼저 넣어 주세요'); return; }
+  toast('거리를 찾는 중이에요…');
+  try {
+    const r = await distCall({ op:'route', from, to });
+    if (routeKey(t, f) !== key) return; // 찾는 사이 장소가 바뀜
+    f.km = String(r.km); f.kmAuto = ''; f.kmApi = key;
+    distInfo.set(f, `${r.from} → ${r.to}, ${r.km}km${r.toll ? `, 예상 통행료 ${T.won(r.toll)}원 (실제 금액은 영수증 기준)` : ''}`);
+    touch(t); renderAll(); toast(`편도 ${r.km}km를 넣었어요`);
+  } catch(e){ toast(e.message); }
 }
 function oilRange(){ const ds = [...new Set([...Object.keys(OIL_BASE), ...Object.keys(D.prices)])].sort(); return ds.length ? `${ds[0].replace(/-/g, '.')} ~ ${ds[ds.length-1].replace(/-/g, '.')}` : ''; }
 
@@ -456,11 +478,12 @@ function renderEditor(){
       <td style="text-align:center"><input type="checkbox" data-f="${i}" data-fk="round" ${f.round?'checked':''}></td>
       <td><button class="btn sm danger" data-fdel="${i}" title="줄 삭제">×</button></td></tr>${f.kind === '유류비' ? `<tr><td></td><td colspan="8" style="padding-bottom:8px"><div class="row" style="gap:6px;font-size:12.5px;background:#f6f8fb;border-radius:7px;padding:5px 8px">
         <span class="muted">편도 거리</span><input type="text" inputmode="decimal" data-f="${i}" data-fk="km" value="${esc(f.km)}" placeholder="km" style="width:70px">${f.kmAuto ? '<span class="muted">지난 출장 값</span>' : ''}
+        ${st.distUrl ? `<button class="btn sm" data-dist="${i}" title="카카오 길찾기 거리">거리 찾기</button>` : ''}
         <select data-f="${i}" data-fk="fuelType" style="width:84px">${['휘발유','경유','LPG'].map(x => `<option ${(f.fuelType||'휘발유')===x?'selected':''}>${x}</option>`).join('')}</select>
         <span class="muted">출장일 유가</span><input type="text" inputmode="numeric" data-f="${i}" data-fk="price" value="${esc(f.price)}" placeholder="원/L" style="width:76px">${f.priceAuto ? '<span class="muted">자동</span>' : ''}
         <span class="muted">연비 ${T.effOf({ fuelType: f.fuelType || '휘발유' }, st)}km/L</span>
         <a class="btn sm" href="${OPINET}" target="_blank" rel="noopener" title="출발지·도착지를 넣어 거리와 그날 유가 확인">오피넷 열기</a>
-        <span class="muted">${T.isFuel(f) ? `${f.km} × ${T.num(f.price).toLocaleString('ko-KR')} ÷ ${T.effOf({ fuelType: f.fuelType || '휘발유' }, st)} = ${T.won(T.oneWay(f, st))}원${f.round ? ` × 2 = ${T.won(T.fareAmt(f, st))}원` : ''}` : ''}</span></div></td></tr>` : ''}`).join('')}
+        <span class="muted">${T.isFuel(f) ? `${f.km} × ${T.num(f.price).toLocaleString('ko-KR')} ÷ ${T.effOf({ fuelType: f.fuelType || '휘발유' }, st)} = ${T.won(T.oneWay(f, st))}원${f.round ? ` × 2 = ${T.won(T.fareAmt(f, st))}원` : ''}` : ''}</span>${f.kmApi && distInfo.has(f) ? `<span class="muted" style="flex-basis:100%">카카오 길찾기: ${esc(distInfo.get(f))}</span>` : ''}</div></td></tr>` : ''}`).join('')}
     </tbody></table>
     <datalist id="dlBy">${BY.map(x => `<option value="${x}">`).join('')}</datalist><datalist id="dlKind">${KIND.map(x => `<option value="${x}">`).join('')}</datalist>
     <div class="row" style="margin-top:8px"><button class="add" id="fAdd">+ 운임 줄 추가</button><button class="add" id="fFuel" title="자가용 유류비: 오피넷 거리·유가 × 공무원 기준 연비">+ 유류비 줄 추가</button><button class="add" id="fDays" title="첫 줄 내용을 출장 기간의 날마다 한 줄씩 복사">출장일마다 첫 줄 복사</button><span class="grow"></span><span class="muted">출발지·도착지·지급방법을 비우면 회색 글자 값이 들어가요</span></div>
@@ -501,12 +524,14 @@ function bindEditor(t){
   }));
   E.querySelectorAll('[data-l]').forEach(x => x.addEventListener(x.type === 'date' ? 'change' : 'input', () => { t.lodge[x.dataset.l] = x.dataset.l === 'amt' ? num(x.value) : x.value; touch(t); x.type === 'date' ? renderAll() : softRender(); }));
   E.querySelectorAll('[data-f]').forEach(x => x.addEventListener(x.type === 'checkbox' || x.type === 'date' ? 'change' : 'input', () => {
-    const f = t.fares[+x.dataset.f], k = x.dataset.fk; f[k] = x.type === 'checkbox' ? x.checked : (k === 'amt' ? num(x.value) : k === 'km' || k === 'price' ? x.value.replace(/[^0-9.]/g, '') : x.value); if (k === 'km') f.kmAuto = ''; if (k === 'price') f.priceAuto = false; touch(t); x.type === 'text' ? softRender() : renderAll();
+    const f = t.fares[+x.dataset.f], k = x.dataset.fk; f[k] = x.type === 'checkbox' ? x.checked : (k === 'amt' ? num(x.value) : k === 'km' || k === 'price' ? x.value.replace(/[^0-9.]/g, '') : x.value); if (k === 'km') { f.kmAuto = ''; f.kmApi = ''; } if (k === 'price') f.priceAuto = false; touch(t); x.type === 'text' ? softRender() : renderAll();
   }));
   $('#btnOil').onclick = oilModal;
+  E.querySelectorAll('[data-dist]').forEach(x => x.onclick = () => findDist(t, t.fares[+x.dataset.dist]));
   $('#fFuel').onclick = () => {
     if ((t.fares||[]).length >= T.MAX_FARES) { toast(`양식에는 운임 ${T.MAX_FARES}줄까지 들어가요`); return; }
     const p = t.fares[0] || {}; t.fares.push({ date: p.date || t.start, from: p.from || '', to: p.to || '', by: '자가용', kind: '유류비', pay: p.pay || '', amt: '', km: '', fuelType: '휘발유', price: '', round: true }); touch(t); renderAll();
+    const nf = t.fares[t.fares.length - 1]; if (D.settings.distUrl && !nf.km && routeKey(t, nf)) findDist(t, nf);
   };
   E.querySelectorAll('[data-fdel]').forEach(x => x.onclick = () => { t.fares.splice(+x.dataset.fdel, 1); touch(t); renderAll(); });
   $('#fAdd').onclick = () => {
@@ -610,9 +635,12 @@ $('#btnSettings').onclick = () => {
   ${F('mealPer','식비 (1끼, 원)','8000','number')}${F('dailyDay','일비 (1일, 원)','25000','number')}
   ${F('eff_휘발유','연비 휘발유 (km/L)','11.97','number')}${F('eff_경유','연비 경유 (km/L)','12.52','number')}${F('eff_LPG','연비 LPG (km/L)','8.83','number')}
   <div class="muted">식비는 하루 3끼 × 1끼 금액에서 공제 끼니를 빼요. 연비 기본값은 공무원 여비 업무처리기준 값이에요. 기준이 바뀌면 여기서 고치세요.</div>
+  <h3 style="margin-top:16px">거리 찾기 연결</h3>${F('distUrl','웹 앱 주소','https://script.google.com/macros/s/…/exec')}${F('distPass','암호','스크립트 속성 PASS와 같은 값')}
+  <div class="row"><button class="btn sm" id="sTest">연결 확인</button><span class="muted" id="sTestMsg">연결하면 유류비 줄에서 편도 거리를 자동으로 찾아요.</span></div>
   <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="sCancel">닫기</button><button class="btn primary" id="sSave">저장</button></div>`;
   $('#modal').classList.add('on');
   $('#sCancel').onclick = () => $('#modal').classList.remove('on');
+  $('#sTest').onclick = async () => { const g = k => b.querySelector(`[data-s="${k}"]`).value.trim(), m = $('#sTestMsg'); m.textContent = '확인 중…'; try { await distCall({ op:'ping' }, { distUrl: g('distUrl'), distPass: g('distPass') }); m.textContent = '연결됐어요. 「저장」을 눌러 주세요.'; } catch(e){ m.textContent = e.message; } };
   $('#sSave').onclick = () => { b.querySelectorAll('[data-s]').forEach(x => { s[x.dataset.s] = x.type === 'number' ? (Number(x.value) || 0) : x.value.trim(); }); save(); $('#modal').classList.remove('on'); renderAll(); toast('저장했어요'); };
 };
 
@@ -635,7 +663,7 @@ function oilModal(){
 }
 
 /* ---------- 백업 ---------- */
-$('#btnExport').onclick = () => { const b = new Blob([JSON.stringify({ kind:'sehan-travel', v:1, ...D }, null, 1)], { type:'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `여비정산_백업_${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); };
+$('#btnExport').onclick = () => { const b = new Blob([JSON.stringify({ kind:'sehan-travel', v:1, ...D, settings:{ ...D.settings, distPass:'' } }, null, 1)], { type:'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `여비정산_백업_${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); };
 $('#btnImport').onclick = () => $('#importFile').click();
 $('#importFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const r = new FileReader(); r.onload = async () => {
   try { const d = JSON.parse(r.result); if (!Array.isArray(d.trips)) throw 0;
